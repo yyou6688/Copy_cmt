@@ -105,6 +105,14 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .dr.sel{background:rgba(245,166,35,.18)}
 .dt{overflow-wrap:anywhere}
 .floating .fh{font-size:12px;width:auto}
+.lg{flex:0 0 auto;position:relative;display:flex;align-items:center;gap:6px;min-height:40px;font-size:14px}
+.clk{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+.lgb{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:7px 10px;font-size:13px}
+.lgd{position:absolute;right:0;top:100%;margin-top:4px;width:min(80vw,300px);max-height:50vh;overflow-y:auto;background:var(--card);border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:30;font-size:14px}
+.lgd div{padding:7px 10px;border-bottom:1px solid var(--bd)}
+.tg{flex-wrap:wrap;justify-content:flex-end;max-width:46%;text-align:right;gap:6px}
+.tgt{font-size:13px;font-weight:700}
+.tgb{font-size:13px;padding:7px 10px}
 </style></head><body>
 <div id="ph" style="display:none;padding:20px;font-size:18px">Đang hiển thị ở cửa sổ nổi. <button class="sm" onclick="floatOff()">Đưa về trang này</button></div>
 <div id="app">
@@ -112,8 +120,8 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   <div class="sec"><button class="fh" id="fh_tools"></button><div class="sb"><div id="tools" class="row"></div><div id="tabtools" class="row" style="margin-top:6px"></div></div></div>
 </div>
 <div id="top">
-  <div class="sec"><button class="fh" id="fh_acc"></button><div class="sb"><div id="accrow" class="row"></div></div></div>
-  <div class="sec"><button class="fh" id="fh_packs"></button><div class="sb"><div id="packs" class="row"></div></div></div>
+  <div class="sec"><button class="fh" id="fh_acc"></button><div class="sb"><div id="accrow" class="row"></div></div><div class="lg tg" id="tg"></div></div>
+  <div class="sec"><button class="fh" id="fh_packs"></button><div class="sb"><div id="packs" class="row"></div></div><div class="lg" id="lg"></div></div>
   <div class="sec"><button class="fh" id="fh_tabs"></button><div class="sb"><div id="tabs" class="row"></div></div></div>
   <div id="info" class="row"><span id="status">Bấm = Sao chép</span><span id="pill" class="pill"></span><span id="tot"></span><span id="sync" class="syn"></span></div>
 </div>
@@ -151,11 +159,13 @@ const info=m=>dlg(m,{alert:true});
 function load(k,d){try{const s=localStorage.getItem(k);if(s)return JSON.parse(s)}catch(e){}return d}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS[k])markDirty()}
 
-const SYNC_KEYS={pc3_packs:1,pc2_stats:1,pc2_accs:1};
+const SYNC_KEYS={pc3_packs:1,pc2_stats:1,pc2_accs:1,pc4_target:1};
 let FOLD=load('pc4_fold',{});if(!FOLD||typeof FOLD!=='object')FOLD={};
 let SYNC={token:load('pc4_token',''),gid:load('pc4_gid',''),rev:load('pc4_rev',''),dirty:false};
 try{SYNC.dirty=localStorage.getItem('pc4_dirty')==='1'}catch(e){}
 let syncState='idle',syncMsg='',syncAt=null,syncTimer=0,syncBusy=false,applying=false,snooze=false,dirtySeq=0;
+let TG=load('pc4_target',{});if(!TG||typeof TG!=='object'||Array.isArray(TG))TG={};
+let LOG=load('pc4_log',[]);if(!Array.isArray(LOG))LOG=[];let logOpen=false;
 let drw=null,dPack=null,dTab=null,dSel=new Set(),dUI={};
 /* ---------- data ---------- */
 let PACKS=load('pc3_packs',null);
@@ -230,12 +240,13 @@ async function renameAcc(){
   if(!n||n==='*'||n===ACC||ACCS.includes(n))return;
   ACCS[ACCS.indexOf(ACC)]=n;
   if(ALL[ACC]){ALL[n]=ALL[ACC];delete ALL[ACC]}
+  if(TG[ACC]){TG[n]=TG[ACC];delete TG[ACC];save('pc4_target',TG)}
   ACC=n;save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc2_stats',ALL);render();
 }
 async function delAcc(){
   if(ACCS.length<=1){await info('Giữ lại ít nhất một tài khoản');return}
   if(!(await askYes('Xóa tài khoản "'+ACC+'" và toàn bộ thống kê của tài khoản này?')))return;
-  ACCS.splice(ACCS.indexOf(ACC),1);delete ALL[ACC];
+  ACCS.splice(ACCS.indexOf(ACC),1);delete ALL[ACC];delete TG[ACC];save('pc4_target',TG);
   ACC=ACCS[0];save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc2_stats',ALL);render();
 }
 
@@ -295,13 +306,46 @@ function accTotal(a){
   Object.keys(A).forEach(d=>{['day','night'].forEach(s=>{if(A[d][s])n+=A[d][s].total||0})});
   return n;
 }
+function tgGet(a,ym){const m=TG[a]||{};if(m[ym]!=null)return m[ym];const ks=Object.keys(m).filter(k=>k<ym).sort();return ks.length?m[ks[ks.length-1]]:0}
+function monthDone(a,ym){let n=0;const A=ALL[a]||{};Object.keys(A).forEach(d=>{if(d.slice(0,7)===ym)['day','night'].forEach(s=>{if(A[d][s])n+=A[d][s].total||0})});return n}
+async function setTarget(){
+  const c=ctx(),ym=c.date.slice(0,7),m=+c.date.slice(5,7),t=tgGet(ACC,ym);
+  const v=await askText('Mục tiêu tháng '+m+' của "'+ACC+'" (số bình luận)',t||'');
+  if(v===null)return;
+  const n=parseInt(String(v).replace(/\D/g,''),10)||0;
+  (TG[ACC]=TG[ACC]||{})[ym]=n;save('pc4_target',TG);render();
+}
+function renderTarget(){
+  const g=$('tg');if(!g)return;g.innerHTML='';
+  const c=ctx(),ym=c.date.slice(0,7),[y,m,dd]=c.date.split('-').map(Number);
+  const left=new Date(y,m,0).getDate()-dd+1,t=tgGet(ACC,ym),done=monthDone(ACC,ym);
+  const A=(ALL[ACC]||{})[c.date]||{},td=((A.day||{}).total||0)+((A.night||{}).total||0);
+  const rem=Math.max(0,t-done),quota=Math.ceil(Math.max(0,t-(done-td))/left),tl=Math.max(0,quota-td);
+  const b=btn('🎯 Tháng '+m+': '+t,setTarget,'tgb');b.title='Bấm để đổi mục tiêu';g.appendChild(b);
+  g.appendChild(el('span','tgt',t?'Đã '+done+' · Còn '+rem+' · Mỗi ngày '+quota+' · Hôm nay còn '+tl:'Chưa đặt mục tiêu'));
+}
+function sessCount(a){const c=ctx(),b=bucket(c.date,c.sess,false,a);return b?b.total:0}
+const hms=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return (ymd(d)===ymd(new Date())?'':p(d.getMonth()+1)+'-'+p(d.getDate())+' ')+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())};
+function addLog(x){LOG.push({t:Date.now(),a:ACC,x});if(LOG.length>500)LOG.splice(0,LOG.length-500);save('pc4_log',LOG)}
+function renderLog(){
+  const g=$('lg');if(!g)return;g.innerHTML='';
+  const k=el('span','clk',new Date().toLocaleTimeString('en-GB'));k.id='clk';g.appendChild(k);
+  const mine=LOG.filter(e=>e.a===ACC),last=mine[mine.length-1];
+  const b=el('button','sm lgb',(last?hms(last.t)+' · '+last.x:'Chưa có')+' '+(logOpen?'▴':'▾'));
+  b.onclick=()=>{logOpen=!logOpen;renderLog()};g.appendChild(b);
+  if(logOpen){const d=el('div','lgd');
+    if(!mine.length)d.appendChild(el('div',null,'Chưa có bản ghi nào'));
+    mine.slice(-40).reverse().forEach(e=>d.appendChild(el('div',null,hms(e.t)+' · '+e.x)));
+    g.appendChild(d)}
+}
+setInterval(()=>{const k=$('clk');if(k)k.textContent=new Date().toLocaleTimeString('en-GB')},1000);
 function curCount(){const c=ctx(),b=bucket(c.date,c.sess,false);return b?b.total:0}
 function adjust(d){
   const c=ctx(),ex=bucket(c.date,c.sess,false);
   if(d<0)d=-Math.min(-d,ex?ex.total:0);
   if(!d)return;
   const b=bucket(c.date,c.sess,true);
-  b.total+=d;b.man=(b.man||0)+d;save('pc2_stats',ALL);render();
+  b.total+=d;b.man=(b.man||0)+d;save('pc2_stats',ALL);addLog('Nhập tay '+(d>0?'+':'')+d);render();
 }
 async function adjustCustom(){
   const v=await askText('Cộng/trừ số bình luận của buổi này.\nNhập số dương để cộng, số âm để trừ (VD: 10 hoặc -3)','');
@@ -315,11 +359,10 @@ function renderFolds(){
 }
 function renderAccs(){
   const r=$('accrow');r.innerHTML='';
-  if(FOLD.acc)r.appendChild(el('span','fsum',ACC+' · '+accTotal(ACC)));
-  else ACCS.forEach(a=>{
+  if(!FOLD.acc)ACCS.forEach(a=>{
     const b=el('button','sm'+(a===ACC?' on':''));
     b.appendChild(document.createTextNode(a));
-    b.appendChild(el('span','cnt',String(accTotal(a))));
+    b.appendChild(el('span','cnt',String(sessCount(a))));
     b.onclick=()=>setAcc(a);r.appendChild(b);
   });
   const st=el('span','stp');st.appendChild(el('span','accl','Nhập tay:'));
@@ -330,12 +373,12 @@ function renderAccs(){
 }
 function renderPacks(){
   const r=$('packs');r.innerHTML='';
-  if(FOLD.packs){r.appendChild(el('span','fsum',curPack));return}
+  if(FOLD.packs)return
   Object.keys(PACKS).forEach(p=>{const b=el('button','pk'+(p===curPack?' on':''),p);b.onclick=()=>selPack(p);r.appendChild(b)});
 }
 function renderTabs(){
   const t=$('tabs');t.innerHTML='';
-  if(FOLD.tabs){t.appendChild(el('span','fsum',cur||'—'));return}
+  if(FOLD.tabs)return
   cats().forEach((c,idx)=>{
     const b=el('button','tab c'+(idx%5)+(c===cur&&view==='main'?' on':''),c);
     b.onclick=()=>{cur=c;view='main';last=null;render()};
@@ -351,7 +394,7 @@ function renderInfo(){
   const t=$('tools');t.innerHTML='';
   const tt=$('tabtools');tt.innerHTML='';
   t.appendChild(btn('☰',openDrawer,'menu'));
-  if(FOLD.tools){t.appendChild(el('span','fsum',({auto:'Tự động',day:'Ban ngày',night:'Ban đêm'})[MODE]||''));return}
+  if(FOLD.tools)return
   [['auto','Tự động'],['day','Ban ngày'],['night','Ban đêm']].forEach(([m,l])=>{
     t.appendChild(btn(l,()=>{MODE=m;save('pc2_mode',MODE);render()},MODE===m?'on':''));
   });
@@ -394,7 +437,7 @@ function renderPanel(){
   }
 }
 function render(){
-  renderFolds();renderAccs();renderPacks();renderTabs();renderInfo();renderPanel();updateBadge();
+  renderFolds();renderAccs();renderTarget();renderPacks();renderLog();renderTabs();renderInfo();renderPanel();updateBadge();
   const g=$('grid'),s=$('stats');
   if(view==='stats'){g.style.display='none';s.style.display='block';renderStats();return}
   s.style.display='none';g.style.display='grid';g.className='grid'+(edit?' editing':'');g.innerHTML='';
@@ -468,7 +511,7 @@ async function copy(i){
   const t=DATA[cur][i];
   const ok=await copyText(t);
   if(!ok){$('status').textContent='Sao chép thất bại';return}
-  record(cur,t);last=curPack+'|'+cur+'#'+i;render();
+  record(cur,t);addLog('#'+(i+1)+' '+cur);last=curPack+'|'+cur+'#'+i;render();
   $('status').textContent='Bấm = Sao chép';
 }
 
@@ -729,7 +772,7 @@ async function readGist(){
 }
 async function pushDoc(){
   const s0=dirtySeq,rev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  const content=JSON.stringify({v:1,rev,t:Date.now(),packs:PACKS,stats:ALL,accs:ACCS});
+  const content=JSON.stringify({v:1,rev,t:Date.now(),packs:PACKS,stats:ALL,accs:ACCS,targets:TG});
   if(!SYNC.gid){const g=await gh('/gists','POST',{description:GDESC,public:false,files:{[GFILE]:{content}}});SYNC.gid=g.id;save('pc4_gid',SYNC.gid)}
   else await gh('/gists/'+SYNC.gid,'PATCH',{files:{[GFILE]:{content}}});
   SYNC.rev=rev;if(dirtySeq===s0)SYNC.dirty=false;persistSync();
@@ -739,6 +782,7 @@ function applyDoc(doc){
   closeDrawer();applying=true;
   try{
     PACKS=doc.packs;ALL=normStats(doc.stats);
+    if(doc.targets&&typeof doc.targets==='object'&&!Array.isArray(doc.targets)){TG=doc.targets;save('pc4_target',TG)}
     ACCS=Array.isArray(doc.accs)&&doc.accs.length?doc.accs.slice():Object.keys(ALL);
     if(!ACCS.length)ACCS=['Tài khoản 1'];
     Object.keys(ALL).forEach(k=>{if(!ACCS.includes(k))ACCS.push(k)});
