@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sao chép câu">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Sao chép câu</title>
+<style>
+:root{--bg:#f6f6f4;--fg:#222;--card:#fff;--bd:#d8d8d2;--mut:#777}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1c;--fg:#eee;--card:#2a2a2a;--bd:#444;--mut:#aaa}}
+*{box-sizing:border-box}
+body{margin:0;padding:0 max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--bg);color:var(--fg);font-family:system-ui,"Microsoft YaHei","PingFang SC",sans-serif;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:9}
+#head{padding-top:max(10px,env(safe-area-inset-top))}
+#top{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:8px 0 8px;z-index:5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#packs,#tabs{flex-wrap:nowrap;overflow-x:auto;position:relative;scrollbar-width:none;margin-bottom:8px;padding-bottom:2px}
+#packs::-webkit-scrollbar,#tabs::-webkit-scrollbar{display:none}
+.pk{flex:0 0 auto;padding:8px 16px;font-size:16px;font-weight:700;border:2px solid var(--bd);background:var(--card);color:var(--fg);border-radius:999px;cursor:pointer;white-space:nowrap}
+.pk.on{background:#222;color:#fff;border-color:#222}
+@media (prefers-color-scheme:dark){.pk.on{background:#eee;color:#111;border-color:#eee}}
+.tab{flex:0 0 auto;padding:9px 16px;font-size:17px;font-weight:800;border:3px solid var(--bd);background:var(--card);color:var(--fg);border-radius:10px;cursor:pointer;white-space:nowrap}
+.tab.on{color:#fff;border-color:transparent}
+.tab.c0.on{background:#e4572e}.tab.c1.on{background:#2e86e4}.tab.c2.on{background:#2ea84f}.tab.c3.on{background:#8e44ad}.tab.c4.on{background:#d68910}
+#info{margin-bottom:2px}
+#status{font-size:17px;font-weight:700}
+.pill{padding:4px 12px;border-radius:999px;font-weight:700;font-size:14px;color:#fff}
+.pill.day{background:#e0a100}.pill.night{background:#3b4cca}
+#tot{font-size:14px;color:var(--mut)}
+.sm{padding:10px 14px;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:8px;cursor:pointer;font-size:15px}
+.sm.on{background:#222;color:#fff;border-color:#222}
+@media (prefers-color-scheme:dark){.sm.on{background:#eee;color:#111;border-color:#eee}}
+.sm.danger{color:#c0392b}
+.sep{width:1px;height:22px;background:var(--bd);margin:0 4px}
+.accl{font-weight:700;font-size:14px;margin-right:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:10px;margin-top:10px}
+.item{display:flex;align-items:center;gap:10px;padding:13px;border:2px solid var(--bd);border-left-width:10px;background:var(--card);color:var(--fg);border-radius:10px;cursor:pointer;font-size:17px;text-align:left;min-height:54px;-webkit-user-select:none;user-select:none}
+.item:active{transform:scale(.98)}
+.item.edit{cursor:default;padding:8px 10px;font-size:15px}
+.item.edit:active{transform:none}
+.n{font-weight:800;font-size:19px;min-width:30px}
+.t{flex:1;overflow-wrap:anywhere}
+.c{font-size:13px;color:var(--mut);white-space:nowrap}
+.handle{cursor:grab;opacity:.75;font-size:24px;line-height:1;padding:10px 8px;touch-action:none;-webkit-user-select:none;user-select:none}
+.item{position:relative}
+.grid.editing{grid-template-columns:1fr}
+.item.dragging{box-shadow:0 10px 28px rgba(0,0,0,.28);z-index:20;opacity:.95;transition:none;cursor:grabbing}
+.item.drop-before::before,.item.drop-after::after{content:"";position:absolute;left:0;right:0;height:5px;background:#f5a623;border-radius:3px;z-index:15}
+.item.drop-before::before{top:-8px}
+.item.drop-after::after{bottom:-8px}
+.cnt{margin-left:8px;padding:1px 9px;border-radius:999px;background:rgba(128,128,128,.28);font-size:13px;font-weight:700}
+.item.k0{border-left-color:#e4572e}.item.k1{border-left-color:#2e86e4}.item.k2{border-left-color:#2ea84f}.item.k3{border-left-color:#8e44ad}.item.k4{border-left-color:#d68910}
+.item.last{outline:3px solid #f5a623;background:#fff6dd;color:#222}
+.item.last .c{color:#555}
+.ib{padding:6px 10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);border-radius:6px;cursor:pointer;font-size:15px}
+#panel{display:none;margin-top:10px;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
+#panel textarea{width:100%;height:120px;font-size:16px;padding:8px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px}
+#stats{display:none;margin-top:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:10px}
+.card{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:12px}
+.card h3{margin:0 0 6px;font-size:17px}
+.big{font-size:34px;font-weight:800}
+.card ol{margin:6px 0 0;padding-left:22px;font-size:14px}
+.card li{margin:2px 0}
+.kv{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}
+table{border-collapse:collapse;width:100%;margin-top:12px;background:var(--card);border-radius:10px;overflow:hidden}
+th,td{border-bottom:1px solid var(--bd);padding:8px 10px;text-align:left;font-size:14px}
+tr.sel td{background:rgba(245,166,35,.18)}
+tbody tr{cursor:pointer}
+.msg{font-size:13px;color:var(--mut)}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.box{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:16px;width:100%;max-width:420px}
+.dm{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
+.di{width:100%;margin-top:10px;font-size:16px;padding:9px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;font-family:inherit}
+#app.floating #head{padding-top:0}
+.floating .grid{grid-template-columns:1fr;gap:6px;margin-top:8px}
+.floating .item{padding:9px 10px;font-size:15px;border-left-width:8px}
+.floating .tab{padding:6px 11px;font-size:14px;border-width:2px}
+.floating .pk{padding:5px 11px;font-size:13px}
+.floating #status{font-size:13px}
+.floating .n{font-size:16px;min-width:24px}
+</style></head><body>
+<div id="ph" style="display:none;padding:20px;font-size:18px">Đang hiển thị ở cửa sổ nổi. <button class="sm" onclick="floatOff()">Đưa về trang này</button></div>
+<div id="app">
+<div id="head">
+  <div id="tools" class="row"></div>
+  <div id="tabtools" class="row" style="margin-top:6px"></div>
+</div>
+<div id="top">
+  <div id="accrow" class="row" style="margin-bottom:8px"></div>
+  <div id="packs" class="row"></div>
+  <div id="tabs" class="row"></div>
+  <div id="info" class="row"><span id="status">Bấm = Sao chép</span><span id="pill" class="pill"></span><span id="tot"></span></div>
+</div>
+<div id="panel"></div>
+<div class="grid" id="grid"></div>
+<div id="stats"></div>
+</div>
+<script>
+const DEF={"迪·拉票": {"总榜暴击": ["总榜需要大家搭把手， 嘉年华🚀🚢✈️🚗🐰🍭一起干啦", "总榜‼️还在暴击中 ‼️ 有什么上什么 一起搭把手🫶 瞄准上票的哥姐们点点关注", "宝宝们助力人数上一上，一颗小心心也打出来", "总榜‼️还有没有哥姐大件搭把手【涨粉、照顾小主、人气票助力我们包到位】姐妹们大票散票一起打", "总榜有什么上什么，一起搭把手 💖 瞄准上票的哥姐点点关注➕➕", "总榜需要大家一起打，有没有哥姐嘉年华🚀预定一手🙇‍♀️ 急需一位哥姐帮迪迪带头🫶🫶", "还有没有出手千纸鹤的哥姐💕", "还有没有出手🚗的哥姐💕", "还有没有出手嘉年华的哥姐💕", "还有没有出手🚀的哥姐💕", "还有没有出手✈️的哥姐💕", "总榜‼️🚗🚗一人一辆 💖 长按可以6/10个连发", "总榜‼️棒棒糖🍭🍭一起推一推 💖 长按可以10/66/188/520/1314个连发", "总榜‼️小白兔🐰一人一只 💖 长按可以10/66个连发", "总榜‼️千纸鹤大队一人一个 💖 长按可以10/20/66个连发", "打满颗🍭比总榜‼️长按可以10/66/188/520/1314个连发"], "总榜落后": ["差的不多‼️ 还有没有哥姐出手嘉年华🚀🚢✈️搭把手帮帮迪迪", "快追上了‼️ 还有没有哥姐出手的", "就差一点点‼️‼️ 还有没有哥姐搭把手", "打过来了 ‼️ 打过来了 ‼️ 有没有哥姐出手推过去", "差距不大‼️ 需要大件带头给大家信心，有没有哥姐🚗✈️🚢🚀嘉年华帮迪迪带个头的🫶🫶", "差距很大‼️ 急需大件带头给大家信心，有没有哥姐🚗✈️🚢🚀嘉年华帮迪迪带个头的🫶🫶"], "总榜领先": ["领先不多‼️ 还有没有哥姐出手帮忙拉开差距的 💕💕", "尽量拉开差距‼️ 急需大件带头给大家信心，有没有哥姐🚗✈️🚢🚀嘉年华帮迪迪带个头的🫶🫶", "差距不大 ‼️一起守塔不要被偷了‼️‼️", "领先不多要拉开差距‼️ 急需大件带头给大家信心，有没有哥姐🚗✈️🚢🚀嘉年华帮迪迪带个头的🫶🫶", "守守守‼️对面好多次最后几秒会偷塔‼️ 一起守塔不要被偷啦‼️‼️", "守守守‼️对面经常最后几秒连击嘉年华偷塔‼️ 一起守塔不要被偷啦‼️‼️"], "总榜首翻加成": ["总榜‼️还在加成中 ‼️ 有什么上什么 一起搭把手🫶 瞄准上票的哥姐们点点关注", "最大的礼物长按连发‼️ 一个一个点双倍只翻第一个", "大票小票一起打翻倍‼️ 有什么上什么一起搂在翻倍上‼️"], "510 总": ["5+10+总榜  哥姐们在补一补，还有没有哥姐出手顶榜帮帮迪迪    (✪ω✪)", "比榜5+榜10+总榜嘉年华🚀占榜【涨粉、照顾小主、人气票助力包到位】还有没有哥姐搭把手", "小主专业商务： 关注➕点赞➕顶人气➕800页专业ppt➕抖音专业主播私人订制咨询 走过路过不要错过", "昨天连小主涨了三千粉丝，直接直播间点赞到一百万，把我手都累死了，哥姐们直接上，我们包到位的", "嘉年华可以顶榜 ❗ 可以点关注 ， 连小主，打人气票，点赞做数据，做人气 迪家不差事❗❗❗❗", "榜 5+10+总榜粉🚢✈️占榜缺人‼️ 还有没有哥姐搭把手", "榜 5+10+总榜嘉年华🚀占榜缺人‼️ 还有没有哥姐搭把手", "5+10+总榜  全体补到10万，还有没有哥姐出手顶榜帮帮迪迪    (✪ω✪)", "个播、团播、语音厅； 生日、庆典、开业、纪念日；开导、祝福、接升级。。。只要帮得上，迪迪必安排到位!", "一个🚀🚢✈️给爱播排面小小，但在迪迪这把PK前榜10能给爱播获得偶像的祝福视频，包有排面的", "一个🚀给爱播加成都不一定能过，但在迪迪这把PK前榜10能给爱播送偶像祝福视频， 前榜5连麦照顾", "这把PK前榜5连麦爱播，前榜10拍祝福视频💖 个播、团播、语音厅； 生日、庆典、纪念日；开导、祝福", "想涨粉丝的，连朋友直播间顶人气做数据的，照顾小主的，作品要点赞评论的，哥姐们尽管上，我们包到位的"], "榜20": ["榜20‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜20‼️ 哥姐们在补一补，还有没有哥姐出手顶榜帮帮迪迪💕", "榜20‼️ 🚗🚗占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜20‼️ ✈️✈️占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜20‼️ 🚢🚢🚢占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜20‼️ 🚀🚀🚀占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜20‼️ 嘉年华 占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜20‼️ 嘉年华🚀 🚢✈️占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【赛点局】榜20‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【决胜局】榜20‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【赛点局】榜20‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜20‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "榜20‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜20需2个嘉年华+1个🚀占榜缺位 还有没有哥姐搭把手帮帮迪迪", "【决胜局】榜20需2个嘉年华占榜缺位 还有没有哥姐搭把手帮帮迪迪"], "榜30": ["榜30‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜30‼️ 哥姐们在补一补，还有没有哥姐出手顶榜帮帮迪迪💕", "榜30‼️ 🚗🚗占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜30‼️ ✈️✈️占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜30‼️ 🚢🚢🚢占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜30‼️ 🚀🚀🚀占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜30‼️ 嘉年华 占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜30‼️ 嘉年华🚀 🚢✈️占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【赛点局】榜30‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【决胜局】榜30‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【赛点局】榜30‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜30‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "榜30‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜30需2个嘉年华+1个🚀占榜缺位 还有没有哥姐搭把手帮帮迪迪", "【决胜局】榜30需2个嘉年华占榜缺位 还有没有哥姐搭把手帮帮迪迪"], "榜10": ["榜10‼️ 哥姐们在补一补，还有没有哥姐出手顶榜帮帮迪迪💕", "榜10‼️ 🚗🚗占榜还缺人 ‼️  还有没有哥姐帮忙顶一手的", "榜10‼️ ✈️✈️占榜还缺人 ‼️  还有没有哥姐帮忙顶一手的", "榜10‼️ 🚢🚢🚢占榜还缺人 ‼️  还有没有哥姐帮忙顶一手的", "榜10‼️ 🚀🚀🚀占榜还缺人 ‼️  还有没有哥姐帮忙顶一手的", "榜10‼️ 嘉年华 占榜还缺人 ‼️  还有没有哥姐帮忙顶一手的", "榜10‼️ 嘉年华🚀 🚢✈️占榜还缺人 ‼️  还有没有哥姐帮忙顶一手的", "【赛点局】榜10‼️ 嘉年华🚀 🚢✈️占榜还缺人 ‼️  还有没有哥姐帮忙顶一手的", "【决胜局】榜10‼️ 嘉年华🚀 🚢✈️占榜还缺人 ‼️  还有没有哥姐帮忙顶一手的", "【赛点局】榜10‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜10‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "榜10‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜10需2个嘉年华+1个🚀占榜缺位     还有没有哥姐搭把手帮帮迪迪", "【决胜局】榜10需2个嘉年华占榜缺位     还有没有哥姐搭把手帮帮迪迪"], "榜50": ["榜50‼️ 哥姐们在补一补，还有没有哥姐出手顶榜帮帮迪迪💕", "榜50‼️ 🚗🚗占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜50‼️ ✈️✈️占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜50‼️ 🚢🚢🚢占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜50‼️ 🚀🚀🚀占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜50‼️ 嘉年华 占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜50‼️ 嘉年华🚀 🚢✈️占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【赛点局】榜50‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【决胜局】榜50‼️ 缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【赛点局】榜50‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜50‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "榜50‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜50需2个嘉年华+1个🚀占榜缺位 还有没有哥姐搭把手帮帮迪迪", "【决胜局】榜50需2个嘉年华占榜缺位 还有没有哥姐搭把手帮帮迪迪"], "榜100": ["榜100‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜100‼️ 哥姐们在补一补，还有没有哥姐出手顶榜帮帮迪迪💕", "榜100‼️ 🚗🚗占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜100‼️ ✈️✈️占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜100‼️ 🚢🚢🚢占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜100‼️ 🚀🚀🚀占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜100‼️ 嘉年华 占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜100‼️ 嘉年华🚀 🚢✈️占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【赛点局】榜100‼️ 缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【决胜局】榜100‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【赛点局】榜100‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜100‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "榜100‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜100需2个嘉年华+1个🚀占榜缺位 还有没有哥姐搭把手帮帮迪迪", "【决胜局】榜100需2个嘉年华占榜缺位 还有没有哥姐搭把手帮帮迪迪"], "榜200": ["榜200‼️ 热气球占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜200‼️ 星守护/会员占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜200‼️ 哥姐们在补一补，还有没有哥姐出手顶榜帮帮迪迪💕", "榜200‼️ 🚗🚗占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜200‼️ ✈️✈️占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜200‼️ 🚢🚢🚢占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜200‼️ 🚀🚀🚀占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "榜200‼️ 嘉年华 占榜还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【赛点局】榜200‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【决胜局】榜200‼️ 还缺人 ‼️ 还有没有哥姐帮忙顶一手的", "【赛点局】榜200‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜200‼️嘉年华🚀 🚢占榜 ‼️ 大点占不用补，哥姐可以搭把手的扣预定", "【决胜局】榜200需2个嘉年华+1个🚀占榜缺位 还有没有哥姐搭把手帮帮迪迪"]}, "迪·开播做人气": {"剧情": ["大家好！ 迪迪刚开播！ 一起分享分享直播间！给迪点点关注点点赞！", "录屏打开了，我就看看你会不会有嘉年华", "嘉年华很贵也很重！给送嘉年华的男神女神们点点关注 照顾好[打call]", "嘉年华[咒骂][咒骂]撕心裂肺版", "嘉年华很贵也很重！我们会有嘉年华吗小迪", "嘉年华都喊不出来，回大洋村养猪吧", "嘉年华都喊不出来，回大洋村养鹅吧", "不是，你真能喊出来啊[捂脸][捂脸]", "小迪，你除了长得美会打PK，能给哥姐连小主 点关注 顶人气做数据以外，你还能干什么[捂脸]", "人家给你摆数字了，你行不行啊[捂脸][捂脸][捂脸]", "你大哥人呢，就这点实力啊，是不是昨晚打空了[捂脸]", "迪士尼你要是能喊出来嘉年华，我饭都不吃了", "我靠，怎么真的接通了，你哥真来了啊"], "点关注": ["哥姐们你就上吧！我们将丧心病狂给你们点关注‼️", "喜欢迪迪的宝贝们可以点点关注哦❤️✨欢迎加入迪家❤️✨也可以加下灯牌哟❤️✨", "有没有哥姐带个头的，我们全员给你点关注，我大中小号全给你点上，作品全部点赞评论[打call]", "哥姐们尽管上，我们给你点关注[打call]点啦点啦[打call]点啦点啦[打call][打call]", "谁上🚗🚗就给谁点关注，姐妹们大号小号一起点", "谁上🚀🚀就给谁点关注，姐妹们大号小号一起点", "谁上嘉年华就给谁点关注，姐妹们大号小号一起点", "谁上✈️✈️就给谁点关注，姐妹们大号小号一起点", "瞄准占榜的哥姐点点关注，大号小号一起点点", "谁上🐰🐰就给谁点关注，姐妹们大号小号一起点", "谁上🕶️🕶️就给谁点关注，姐妹们大号小号一起点", "谁上棒棒糖🍭🍭🍭就给谁点关注，姐妹们大号小号一起点", "谁上谁千纸鹤就给谁点关注，姐妹们大号小号一起点", "谁上就给谁点关注，姐妹们大号小号一起点", "瞄准出手嘉年华的哥姐点点关注", "瞄准出手🚀🚀的哥姐点点关注"], "大哥来了": ["哥你直接上，不需要任何部门的批准，不要给任何人机会，不用给任何人面子", "哥你直接上，不要给任何人机会，不用给任何人面子", "哥你来了吗？我打开录屏了", "不要掉了，直接上", "是昨天下午帮你拿下3个全站第一的哥哥吗", "是下午帮你拿下3个全站第一的哥哥吗", "是昨天晚上帮你连秒4把PK的男神吗", "录屏打开了，我就看看你会不会有嘉年华", "是最帅的那个男人吗", "是宇宙超级无敌帅爆炸的哥哥吗"], "接上班": ["会有哥姐嘉年华接小迪上班吗", "会有哥姐🚀🚀接小迪上班吗", "会有哥姐✈️✈️接小迪上班吗", "会有哥姐🚗🚗🚗接迪迪上班吗"], "大哥没来": ["哥哥说分太少了， 让对面拉几个一起打", "哥哥说还要几分钟解封‼️ 待会打在正式PK血条上"]}, "迪.无属性互动": {"无属性夸赞": ["这个氛围感真的太舒服了", "看你直播心情都变好了", "你的直播间让人很放松", "越来越喜欢这里的氛围了", "今天也被你治愈到了呢", "每天来看你已经是习惯", "大家在一起聊天好热闹呀", "希望每天都能这样开心", "有大家陪着真的很温暖", "这样的日子真的很幸福", "这样的直播间真的很难得", "每天抽空来看看就很满足", "这种陪伴的感觉真的很好", "能在这里陪着真的很开心", "看你直播压力都没了呢", "一进来心情就变好了", "在这里待着心情就很好", "今天状态真好，精神满满"], "Xfz 男": ["男神帅帅帅，哥哥你一来连灯光都自动调成了红毯模式", "哥哥你是不是学过魔法，不然怎么一出现全场的气氛就被你点燃了呢", "哥哥你是不是偷偷给太阳交过保护费，不然怎么你一来全场都亮得睁不开眼", "哥哥你这颜值加气质，连P图软件看了都要失业，因为根本不需要修一下呀", "谢谢哥哥让我知道了嘉年华长什么样子，我送小心心都不敢这么送呀哥哥！！！", "哥哥你这个排面，我怀疑你出门都是铺红毯的，鞋底都不用沾地的那种", "哥哥你再这么优秀下去，我都要怀疑你是不是从偶像剧里走出来的男主角了", "哥哥一出场，迪迪的笑容都自动升级成了十二颗牙，这就是你的魅力呀", "哥哥就是男人的榜样女人的梦想，抖音女主播都将拜倒在哥哥的西装裤下", "哥哥这个城市的夜晚因为有你才有了光，路灯都想拜你为师学习怎么发光", "哥哥你一来，我感觉我家猫都坐直了，它说这位哥哥一看就是见过大世面的人", "哥哥你一进直播间，我家WiFi都自动升级成5G了，这就是你的磁场实力呀", "哥哥你再帅下去，我的手机要申请工伤了，屏幕都被你的光芒晃出裂纹了呀", "哥哥你就是人间的及时雨，也是迪迪的定心丸，更是我们所有人的快乐源泉", "哥哥这份豪气，连嘉年华看了都要自愧不如，赶紧回去重新设计一下自己", "哥哥你这么好，我感觉我上辈子肯定是拯救了银河系才能和你同在一个直播间", "哥哥你是不是偷偷在后台装了发光特效，不然怎么每次出现都这么闪亮", "谢谢哥哥让我见识到了什么叫豪横，我的小心心在你面前真的拿不出手呀", "哥哥你就是我们直播间的天选之子，走到哪里哪里就是全场最亮的那颗星", "哥哥你一出现，直播间的在线人数自动涨了，连平台都忍不住给你鼓掌"], "Xfz 女": ["今天去把脉了医生说我的脉怎么那么奇怪原来是医生把到了我对姐姐的含情脉脉", "拔了根黄色的头发，去查了一下是因为缺维生素A，还好缺的不是你，包北，我的维E", "你好请问接大型商演吗?婚庆主题的牵个手说句我愿意的那种", "我正开着灯玩手机，忽然觉得周围都暗了下来，原来是手机里的你的美貌在发光", "我从没想过人能美成这样，我的词汇量被你按在地上摩擦，现在只会说啊啊啊啊啊啊啊", "姐姐，我宣布你是本宇宙唯一的 C 位，其他星球的美女请自行预约排队", "姐姐一笑，我的灵魂就出窍，现在正在直播间上空飘着，等你收留我回去", "美女，你是不是给我下了蛊，不然我怎么一进直播间脑子里只剩下\"好美好美好美\"", "姐姐好美（假装淡定）（手在发抖）（嘴角已经上扬到耳朵）（假装看别处）（偷瞄）", "医生说我最近总是心慌，我说没事，只是姐姐太美，我心脏还在适应你的频率", "姐姐你一出场，我家的猫立刻站起来鼓掌，狗直接给你磕了三个头，连金鱼都跳出缸了", "刚刚我吃泡面忘了放调料，抬头看到姐姐，原来你的美貌自带五香味，直接入味了", "姐姐你是不是偷偷给太阳交过保护费，不然怎么你一来全场都亮得睁不开眼", "姐姐你再美下去，我的手机要申请工伤了，屏幕都被你的光芒晃出裂纹了呀", "女神你是不是小时候被仙女点过头，不然怎么一出现全场都被你的光环电到了呀", "姐姐你这颜值加气质，连P图软件看了都要失业，因为根本不需要修一下呀"], "感谢": ["感谢哥姐的大力支持", "上票哥姐辛苦了❤️感谢支持迪迪", "感谢所有助力的哥姐们！哥姐们辛苦了", "给榜上哥姐们点点关注！哥姐们太帅了！谢谢哥姐们🙏"]}};
+const DAY_START=6,NIGHT_START=18; // 06:00-18:00 ban ngày; 18:00-06:00 ban đêm (00:00-06:00 tính vào đêm của hôm trước)
+let D=document,W=window,floating=false,pip=null;
+const $=id=>D.getElementById(id);
+const clone=o=>JSON.parse(JSON.stringify(o));
+function dlg(msg,opts){return new Promise(res=>{
+  const ov=document.createElement('div');ov.className='ov';
+  const bx=document.createElement('div');bx.className='box';
+  const dm=document.createElement('div');dm.className='dm';dm.textContent=msg;bx.appendChild(dm);
+  let inp=null;
+  if(opts&&opts.input!==undefined){
+    inp=document.createElement(opts.multi?'textarea':'input');inp.className='di';inp.value=opts.input;
+    if(opts.multi)inp.rows=5;bx.appendChild(inp);
+  }
+  const r=document.createElement('div');r.className='row';r.style.marginTop='12px';r.style.justifyContent='flex-end';
+  const done=v=>{if(ov.parentNode)ov.parentNode.removeChild(ov);res(v)};
+  if(!(opts&&opts.alert)){const c=document.createElement('button');c.className='sm';c.textContent='Hủy';c.onclick=()=>done(null);r.appendChild(c)}
+  const ok=document.createElement('button');ok.className='sm on';ok.textContent='OK';ok.onclick=()=>done(inp?inp.value:true);r.appendChild(ok);
+  bx.appendChild(r);ov.appendChild(bx);document.body.appendChild(ov);
+  if(inp){inp.focus();inp.onkeydown=e=>{if(e.key==='Enter'&&(!opts.multi||e.ctrlKey||e.metaKey))ok.click()}}
+})}
+const askText=(m,v,multi)=>dlg(m,{input:v,multi:!!multi});
+const askYes=async m=>(await dlg(m))===true;
+const info=m=>dlg(m,{alert:true});
+function load(k,d){try{const s=localStorage.getItem(k);if(s)return JSON.parse(s)}catch(e){}return d}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+/* ---------- data ---------- */
+let PACKS=load('pc3_packs',null);
+if(!PACKS||typeof PACKS!=='object'||Array.isArray(PACKS)||!Object.keys(PACKS).length)PACKS=clone(DEF);
+function savePacks(){save('pc3_packs',PACKS)}
+let curPack=load('pc3_curpack',null);if(!PACKS[curPack])curPack=Object.keys(PACKS)[0];
+let DATA=PACKS[curPack];
+function normStats(s){
+  if(!s||typeof s!=='object')return {};
+  const ks=Object.keys(s);
+  if(ks.length&&ks.every(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)))return {'Tài khoản 1':s};
+  return s;
+}
+let ALL=normStats(load('pc2_stats',{}));
+let ACCS=load('pc2_accs',null);
+if(!Array.isArray(ACCS)||!ACCS.length){ACCS=Object.keys(ALL);if(!ACCS.length)ACCS=['Tài khoản 1']}
+Object.keys(ALL).forEach(k=>{if(!ACCS.includes(k))ACCS.push(k)});
+let ACC=load('pc2_acc',ACCS[0]);if(!ACCS.includes(ACC))ACC=ACCS[0];
+let MODE=load('pc2_mode','auto');
+let cur=Object.keys(DATA)[0]||null,edit=false,last=null,view='main',panel='',statsDate=null,statsAcc=null,dragI=null;
+const cats=()=>Object.keys(DATA);
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+function btn(txt,fn,cls){const b=el('button','sm'+(cls?' '+cls:''),txt);b.onclick=fn;return b}
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function ctx(){
+  const n=new Date(),h=n.getHours(),d=new Date(n);let s;
+  if(h<DAY_START){d.setDate(d.getDate()-1);s='night'}else if(h<NIGHT_START){s='day'}else{s='night'}
+  if(MODE!=='auto')s=MODE;
+  return {date:ymd(d),sess:s};
+}
+const SESS_LABEL={day:'Ban ngày',night:'Ban đêm'};
+
+/* ---------- stats data ---------- */
+function bucket(date,sess,create,acc){
+  acc=acc||ACC;
+  if(acc==='*'){
+    const out={total:0,cat:{},p:{}};let any=false;
+    ACCS.forEach(a=>{
+      const b=bucket(date,sess,false,a);if(!b)return;any=true;out.total+=b.total;
+      for(const k in b.cat)out.cat[k]=(out.cat[k]||0)+b.cat[k];
+      for(const k in b.p)out.p[k]=(out.p[k]||0)+b.p[k];
+    });
+    return any?out:null;
+  }
+  let A=ALL[acc];
+  if(!A){if(!create)return null;A=ALL[acc]={}}
+  let x=A[date];
+  if(!x){if(!create)return null;x=A[date]={}}
+  let b=x[sess];
+  if(!b){if(!create)return null;b=x[sess]={total:0,cat:{},p:{}}}
+  return b;
+}
+function record(cat,text){
+  const c=ctx(),b=bucket(c.date,c.sess,true);
+  b.total++;b.cat[cat]=(b.cat[cat]||0)+1;b.p[text]=(b.p[text]||0)+1;
+  save('pc2_stats',ALL);
+}
+function datesFor(acc){
+  if(acc==='*'){const s=new Set();ACCS.forEach(a=>Object.keys(ALL[a]||{}).forEach(d=>s.add(d)));return [...s]}
+  return Object.keys(ALL[acc]||{});
+}
+
+/* ---------- accounts ---------- */
+function setAcc(a){ACC=a;save('pc2_acc',ACC);last=null;render()}
+async function addAcc(){
+  const n=((await askText('Tên tài khoản mới',''))||'').trim();
+  if(!n||n==='*'||ACCS.includes(n))return;
+  ACCS.push(n);ACC=n;save('pc2_accs',ACCS);save('pc2_acc',ACC);render();
+}
+async function renameAcc(){
+  const n=((await askText('Đổi tên tài khoản',ACC))||'').trim();
+  if(!n||n==='*'||n===ACC||ACCS.includes(n))return;
+  ACCS[ACCS.indexOf(ACC)]=n;
+  if(ALL[ACC]){ALL[n]=ALL[ACC];delete ALL[ACC]}
+  ACC=n;save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc2_stats',ALL);render();
+}
+async function delAcc(){
+  if(ACCS.length<=1){await info('Giữ lại ít nhất một tài khoản');return}
+  if(!(await askYes('Xóa tài khoản "'+ACC+'" và toàn bộ thống kê của tài khoản này?')))return;
+  ACCS.splice(ACCS.indexOf(ACC),1);delete ALL[ACC];
+  ACC=ACCS[0];save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc2_stats',ALL);render();
+}
+
+/* ---------- packs / tabs / phrases ---------- */
+function rekey(obj,a,b){const o={};Object.keys(obj).forEach(k=>{o[k===a?b:k]=obj[k]});return o}
+function movekey(obj,k,d){
+  const ks=Object.keys(obj),i=ks.indexOf(k),j=i+d;
+  if(i<0||j<0||j>=ks.length)return obj;
+  const t=ks[i];ks[i]=ks[j];ks[j]=t;
+  const o={};ks.forEach(x=>o[x]=obj[x]);return o;
+}
+function selPack(p){curPack=p;DATA=PACKS[p];cur=Object.keys(DATA)[0]||null;last=null;view='main';save('pc3_curpack',curPack);render()}
+async function addPack(){const n=((await askText('Tên bộ mới',''))||'').trim();if(!n||PACKS[n])return;PACKS[n]={};savePacks();selPack(n)}
+async function renamePack(){
+  const n=((await askText('Đổi tên bộ',curPack))||'').trim();if(!n||n===curPack||PACKS[n])return;
+  PACKS=rekey(PACKS,curPack,n);curPack=n;DATA=PACKS[n];savePacks();save('pc3_curpack',curPack);render();
+}
+async function delPack(){
+  if(Object.keys(PACKS).length<=1){await info('Giữ lại ít nhất một bộ');return}
+  if(!(await askYes('Xóa bộ "'+curPack+'" và toàn bộ thẻ, câu trong đó?')))return;
+  delete PACKS[curPack];savePacks();selPack(Object.keys(PACKS)[0]);
+}
+function movePack(d){PACKS=movekey(PACKS,curPack,d);DATA=PACKS[curPack];savePacks();render()}
+async function addTab(){const n=((await askText('Tên thẻ mới',''))||'').trim();if(!n||DATA[n])return;DATA[n]=[];cur=n;savePacks();render()}
+async function renameTab(){
+  if(!cur)return;
+  const n=((await askText('Đổi tên thẻ',cur))||'').trim();if(!n||n===cur||DATA[n])return;
+  const o=rekey(DATA,cur,n);PACKS[curPack]=o;DATA=o;cur=n;savePacks();render();
+}
+async function delTab(){
+  if(!cur)return;
+  if(!(await askYes('Xóa thẻ "'+cur+'" và toàn bộ câu trong đó?')))return;
+  delete DATA[cur];cur=Object.keys(DATA)[0]||null;savePacks();render();
+}
+function moveTab(d){if(!cur)return;const o=movekey(DATA,cur,d);PACKS[curPack]=o;DATA=o;savePacks();render()}
+function move(i,d){const a=DATA[cur],j=i+d;if(j<0||j>=a.length)return;const x=a[i];a[i]=a[j];a[j]=x;savePacks();render()}
+async function editPhrase(i){
+  const v=await askText('Sửa câu',DATA[cur][i],true);if(v===null)return;
+  const s=v.trim();if(!s)return;DATA[cur][i]=s;savePacks();render();
+}
+async function delPhrase(i){
+  if(!(await askYes('Xóa câu này?\n\n'+DATA[cur][i])))return;
+  DATA[cur].splice(i,1);savePacks();render();
+}
+function addLines(){
+  const ta=$('ta');
+  if(!cur){$('msg').textContent='Chưa có thẻ. Hãy thêm thẻ trước';return}
+  const lines=ta.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(!lines.length){$('msg').textContent='Trống';return}
+  DATA[cur].push(...lines);savePacks();ta.value='';render();
+  panel='add';renderPanel();$('msg').textContent='Đã thêm '+lines.length+' vào '+cur;
+}
+
+/* ---------- rendering ---------- */
+function accTotal(a){
+  let n=0;const A=ALL[a]||{};
+  Object.keys(A).forEach(d=>{['day','night'].forEach(s=>{if(A[d][s])n+=A[d][s].total||0})});
+  return n;
+}
+function renderAccs(){
+  const r=$('accrow');r.innerHTML='';
+  r.appendChild(el('span','accl','Tài khoản:'));
+  ACCS.forEach(a=>{
+    const b=el('button','sm'+(a===ACC?' on':''));
+    b.appendChild(document.createTextNode(a));
+    b.appendChild(el('span','cnt',String(accTotal(a))));
+    b.onclick=()=>setAcc(a);r.appendChild(b);
+  });
+}
+function renderPacks(){
+  const r=$('packs');r.innerHTML='';
+  Object.keys(PACKS).forEach(p=>{const b=el('button','pk'+(p===curPack?' on':''),p);b.onclick=()=>selPack(p);r.appendChild(b)});
+}
+function renderTabs(){
+  const t=$('tabs');t.innerHTML='';
+  cats().forEach((c,idx)=>{
+    const b=el('button','tab c'+(idx%5)+(c===cur&&view==='main'?' on':''),c);
+    b.onclick=()=>{cur=c;view='main';last=null;render()};
+    t.appendChild(b);
+  });
+  const on=t.querySelector('.on');
+  if(on)t.scrollLeft=Math.max(0,on.offsetLeft-t.clientWidth/2+on.clientWidth/2);
+}
+function renderInfo(){
+  const c=ctx(),b=bucket(c.date,c.sess,false);
+  const p=$('pill');p.className='pill '+c.sess;p.textContent=SESS_LABEL[c.sess]+' · '+c.date;
+  $('tot').textContent='Tổng buổi này: '+(b?b.total:0);
+  const t=$('tools');t.innerHTML='';
+  [['auto','Tự động'],['day','Ban ngày'],['night','Ban đêm']].forEach(([m,l])=>{
+    t.appendChild(btn(l,()=>{MODE=m;save('pc2_mode',MODE);render()},MODE===m?'on':''));
+  });
+  t.appendChild(el('span','sep'));
+  const tt=$('tabtools');tt.innerHTML='';
+  if(floating){t.appendChild(btn('Đưa về trang chính',()=>floatOff()));return}
+  if('documentPictureInPicture' in window)t.appendChild(btn('Cửa sổ nổi ⧉',floatOn));
+  t.appendChild(btn(edit?'Xong':'Sửa',()=>{edit=!edit;if(!edit)panel='';render()},edit?'on':''));
+  t.appendChild(btn('+ Thêm',()=>{panel=panel==='add'?'':'add';render()}));
+  t.appendChild(btn('Thống kê',()=>{view=view==='stats'?'main':'stats';statsDate=ctx().date;statsAcc=ACC;render()},view==='stats'?'on':''));
+  t.appendChild(btn('Sao lưu',()=>{panel=panel==='backup'?'':'backup';render()}));
+  if(edit){
+    tt.appendChild(el('span','accl','Thẻ:'));
+    [btn('+',addTab),btn('Đổi tên',renameTab),btn('Xóa',delTab,'danger'),btn('◀',()=>moveTab(-1)),btn('▶',()=>moveTab(1))].forEach(x=>tt.appendChild(x));
+    tt.appendChild(el('span','sep'));
+    tt.appendChild(el('span','accl','Bộ:'));
+    [btn('+',addPack),btn('Đổi tên',renamePack),btn('Xóa',delPack,'danger'),btn('◀',()=>movePack(-1)),btn('▶',()=>movePack(1))].forEach(x=>tt.appendChild(x));
+    tt.appendChild(el('span','sep'));
+    tt.appendChild(el('span','accl','Tài khoản:'));
+    [btn('+',addAcc),btn('Đổi tên',renameAcc),btn('Xóa',delAcc,'danger')].forEach(x=>tt.appendChild(x));
+  }
+}
+function renderPanel(){
+  const p=$('panel');p.innerHTML='';
+  if(!panel){p.style.display='none';return}
+  p.style.display='block';
+  if(panel==='add'){
+    p.appendChild(el('div','msg','Dán các câu, mỗi dòng 1 câu. Sẽ thêm vào: '+curPack+' › '+(cur||'(chưa có thẻ)')));
+    const ta=el('textarea');ta.id='ta';p.appendChild(ta);
+    const r=el('div','row');r.style.marginTop='8px';
+    r.appendChild(btn('Thêm',addLines));
+    const m=el('span','msg','');m.id='msg';r.appendChild(m);p.appendChild(r);
+  }else if(panel==='backup'){
+    p.appendChild(el('div','msg','Xuất: sao chép toàn bộ bộ câu + thống kê thành văn bản (hãy lưu vào một file). Nhập: dán văn bản đó vào ô này rồi bấm Nhập.'));
+    const ta=el('textarea');ta.id='ta';p.appendChild(ta);
+    const r=el('div','row');r.style.marginTop='8px';
+    r.appendChild(btn('Xuất (sao chép)',doExport));
+    r.appendChild(btn('Nhập',doImport));
+    r.appendChild(btn('Khôi phục bộ câu mặc định',restoreDefault,'danger'));
+    const m=el('span','msg','');m.id='msg';r.appendChild(m);p.appendChild(r);
+  }
+}
+function render(){
+  renderAccs();renderPacks();renderTabs();renderInfo();renderPanel();
+  const g=$('grid'),s=$('stats');
+  if(view==='stats'){g.style.display='none';s.style.display='block';renderStats();return}
+  s.style.display='none';g.style.display='grid';g.className='grid'+(edit?' editing':'');g.innerHTML='';
+  if(!cur||!DATA[cur]){g.appendChild(el('div','msg','Bộ này chưa có thẻ nào. Bấm Sửa rồi bấm + ở mục Thẻ.'));return}
+  const idx=cats().indexOf(cur)%5,c=ctx(),b=bucket(c.date,c.sess,false);
+  DATA[cur].forEach((t,i)=>{
+    const n=b&&b.p[t]?b.p[t]:0;
+    if(!edit){
+      const it=el('button','item k'+idx+(last===curPack+'|'+cur+'#'+i?' last':''));
+      it.appendChild(el('span','n',i+1));it.appendChild(el('span','t',t));
+      it.appendChild(el('span','c',n?'x'+n:''));
+      it.onclick=()=>copy(i);g.appendChild(it);
+    }else{
+      const it=el('div','item edit k'+idx);
+      const hd=el('span','handle','⠿');
+      it.appendChild(hd);it.appendChild(el('span','n',i+1));it.appendChild(el('span','t',t));
+      it.appendChild(el('span','c',n?'x'+n:''));
+      [['✎',()=>editPhrase(i)],['🗑',()=>delPhrase(i)]].forEach(([l,f])=>{
+        const x=el('button','ib',l);x.onclick=f;it.appendChild(x);
+      });
+      enableDrag(hd,it,i);
+      g.appendChild(it);
+    }
+  });
+}
+function enableDrag(handle,it,i){
+  handle.onpointerdown=e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    e.preventDefault();
+    const g=$('grid'),items=[...g.children];
+    const others=items.filter((_,k)=>k!==i);
+    const startY=e.clientY,startScroll=window.scrollY;
+    let curY=e.clientY,target=i,raf=0,active=true;
+    it.classList.add('dragging');
+    try{handle.setPointerCapture(e.pointerId)}catch(_){}
+    const clear=()=>others.forEach(o=>o.classList.remove('drop-before','drop-after'));
+    function tick(){
+      if(!active)return;
+      if(curY<120)window.scrollBy(0,-14);else if(curY>window.innerHeight-90)window.scrollBy(0,14);
+      it.style.transform='translateY('+(curY-startY+(window.scrollY-startScroll))+'px)';
+      let t=0;
+      others.forEach(o=>{const r=o.getBoundingClientRect();if(r.top+r.height/2<curY)t++});
+      target=t;clear();
+      if(others.length){
+        if(t<others.length)others[t].classList.add('drop-before');
+        else others[others.length-1].classList.add('drop-after');
+      }
+      raf=requestAnimationFrame(tick);
+    }
+    handle.onpointermove=ev=>{curY=ev.clientY};
+    const finish=commit=>{
+      if(!active)return;active=false;cancelAnimationFrame(raf);
+      handle.onpointermove=null;handle.onpointerup=null;handle.onpointercancel=null;
+      try{handle.releasePointerCapture(e.pointerId)}catch(_){}
+      clear();it.classList.remove('dragging');it.style.transform='';
+      if(commit&&target!==i){const a=DATA[cur];const x=a.splice(i,1)[0];a.splice(target,0,x);savePacks()}
+      render();
+    };
+    handle.onpointerup=()=>finish(true);
+    handle.onpointercancel=()=>finish(false);
+    tick();
+  };
+}
+function fallback(t){
+  const a=D.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity=0;D.body.appendChild(a);a.select();
+  try{a.setSelectionRange(0,999999)}catch(e){}
+  let ok=false;try{ok=D.execCommand('copy')}catch(e){}D.body.removeChild(a);return ok;
+}
+async function copyText(t){let ok=false;try{await W.navigator.clipboard.writeText(t);ok=true}catch(e){ok=fallback(t)}return ok}
+async function copy(i){
+  const t=DATA[cur][i];
+  const ok=await copyText(t);
+  if(!ok){$('status').textContent='Sao chép thất bại';return}
+  record(cur,t);last=curPack+'|'+cur+'#'+i;render();
+  $('status').textContent='Đã sao chép '+cur+' #'+(i+1)+' ('+ACC+') → Dán vào ô bình luận rồi gửi';
+}
+
+/* ---------- backup ---------- */
+function doExport(){
+  const txt=JSON.stringify({packs:PACKS,stats:ALL,accs:ACCS,acc:ACC});$('ta').value=txt;
+  copyText(txt).then(ok=>{$('msg').textContent=ok?'Đã sao chép. Hãy lưu ở nơi an toàn.':'Hãy chọn toàn bộ văn bản trong ô và sao chép.'});
+}
+async function doImport(){
+  try{
+    const o=JSON.parse($('ta').value);
+    let P=null;
+    if(o&&o.packs&&typeof o.packs==='object')P=o.packs;
+    else if(o&&o.data&&typeof o.data==='object')P={'Cũ':o.data};
+    if(!P||!Object.keys(P).length)throw 0;
+    if(!(await askYes('Thay thế toàn bộ câu và thống kê hiện tại bằng dữ liệu đã nhập?')))return;
+    PACKS=P;ALL=normStats(o.stats);
+    ACCS=Array.isArray(o.accs)&&o.accs.length?o.accs:Object.keys(ALL);if(!ACCS.length)ACCS=['Tài khoản 1'];
+    Object.keys(ALL).forEach(k=>{if(!ACCS.includes(k))ACCS.push(k)});
+    ACC=ACCS.includes(o.acc)?o.acc:ACCS[0];
+    curPack=Object.keys(PACKS)[0];DATA=PACKS[curPack];cur=Object.keys(DATA)[0]||null;
+    savePacks();save('pc2_stats',ALL);save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc3_curpack',curPack);
+    panel='';render();
+  }catch(e){const m=$('msg');if(m)m.textContent='Dữ liệu không hợp lệ'}
+}
+async function restoreDefault(){
+  if(!(await askYes('Khôi phục bộ câu mặc định? (thống kê được giữ nguyên)')))return;
+  PACKS=clone(DEF);curPack=Object.keys(PACKS)[0];DATA=PACKS[curPack];cur=Object.keys(DATA)[0]||null;
+  savePacks();save('pc3_curpack',curPack);panel='';render();
+}
+
+/* ---------- stats view ---------- */
+function reportText(date,acc){
+  const L=['Ngày '+date+' | '+(acc==='*'?'Tất cả tài khoản':acc)];
+  ['day','night'].forEach(s=>{
+    const b=bucket(date,s,false,acc);
+    let line=SESS_LABEL[s]+': '+(b?b.total:0);
+    if(b)Object.entries(b.cat).forEach(([k,v])=>{line+=' | '+k+' '+v});
+    L.push(line);
+  });
+  if(acc==='*'){
+    ACCS.forEach(a=>{
+      const d=bucket(date,'day',false,a),n=bucket(date,'night',false,a);
+      L.push(a+': '+SESS_LABEL.day+' '+(d?d.total:0)+' | '+SESS_LABEL.night+' '+(n?n.total:0));
+    });
+  }
+  return L.join('\n');
+}
+function renderStats(){
+  const s=$('stats');s.innerHTML='';
+  if(!statsDate)statsDate=ctx().date;
+  if(statsAcc===null||(statsAcc!=='*'&&!ACCS.includes(statsAcc)))statsAcc=ACC;
+  const head=el('div','row');
+  head.appendChild(el('b',null,'Thống kê'));
+  const di=el('input');di.type='date';di.value=statsDate;
+  di.onchange=()=>{if(di.value){statsDate=di.value;renderStats()}};head.appendChild(di);
+  const msg=el('span','msg','');
+  head.appendChild(btn('Sao chép báo cáo',async()=>{const ok=await copyText(reportText(statsDate,statsAcc));msg.textContent=ok?'Đã sao chép':'Sao chép thất bại'}));
+  head.appendChild(btn('Xóa thống kê',async()=>{
+    const scope=statsAcc==='*'?'TẤT CẢ tài khoản':'tài khoản "'+statsAcc+'"';
+    if(!(await askYes('Xóa lịch sử thống kê của '+scope+'?')))return;
+    if(statsAcc==='*'){ALL={}}else{delete ALL[statsAcc]}
+    save('pc2_stats',ALL);renderStats();renderInfo();
+  },'danger'));
+  head.appendChild(msg);
+  s.appendChild(head);
+  const ar=el('div','row');ar.style.marginTop='8px';
+  ar.appendChild(el('span','accl','Tài khoản:'));
+  ar.appendChild(btn('Tất cả',()=>{statsAcc='*';renderStats()},statsAcc==='*'?'on':''));
+  ACCS.forEach(a=>ar.appendChild(btn(a,()=>{statsAcc=a;renderStats()},statsAcc===a?'on':'')));
+  s.appendChild(ar);
+  const cards=el('div','cards');
+  ['day','night'].forEach(sess=>{
+    const b=bucket(statsDate,sess,false,statsAcc);
+    const c=el('div','card');
+    c.appendChild(el('h3',null,SESS_LABEL[sess]));
+    c.appendChild(el('div','big',b?b.total:0));
+    if(b){
+      Object.entries(b.cat).sort((x,y)=>y[1]-x[1]).forEach(([k,v])=>{
+        const r=el('div','kv');r.appendChild(el('span',null,k));r.appendChild(el('b',null,v));c.appendChild(r);
+      });
+      c.appendChild(el('div','msg','Câu dùng nhiều nhất'));
+      const ol=el('ol');
+      Object.entries(b.p).sort((x,y)=>y[1]-x[1]).slice(0,10).forEach(([t,v])=>{ol.appendChild(el('li',null,t+'  ×'+v))});
+      c.appendChild(ol);
+    }else c.appendChild(el('div','msg','Chưa có dữ liệu'));
+    cards.appendChild(c);
+  });
+  s.appendChild(cards);
+  if(ACCS.length>1){
+    const t2=el('table');const h2=el('thead'),r2=el('tr');
+    ['Theo tài khoản · '+statsDate,'Ban ngày','Ban đêm','Tổng'].forEach(x=>r2.appendChild(el('th',null,x)));
+    h2.appendChild(r2);t2.appendChild(h2);
+    const b2=el('tbody');let sd=0,sn=0;
+    ACCS.forEach(a=>{
+      const d=bucket(statsDate,'day',false,a),n=bucket(statsDate,'night',false,a);
+      const dv=d?d.total:0,nv=n?n.total:0;sd+=dv;sn+=nv;
+      const tr=el('tr',a===statsAcc?'sel':'');
+      [a,dv,nv,dv+nv].forEach(v=>tr.appendChild(el('td',null,v)));
+      tr.onclick=()=>{statsAcc=a;renderStats()};b2.appendChild(tr);
+    });
+    const trs=el('tr');
+    ['Cộng',sd,sn,sd+sn].forEach(v=>{const td=el('td',null,v);td.style.fontWeight='700';trs.appendChild(td)});
+    b2.appendChild(trs);t2.appendChild(b2);s.appendChild(t2);
+  }
+  const dates=datesFor(statsAcc).sort().reverse();
+  const tb=el('table');
+  const hd=el('thead');const hr=el('tr');
+  [(statsAcc==='*'?'Tất cả tài khoản':statsAcc)+' · Ngày','Ban ngày','Ban đêm','Tổng'].forEach(x=>hr.appendChild(el('th',null,x)));
+  hd.appendChild(hr);tb.appendChild(hd);
+  const bd=el('tbody');
+  dates.forEach(d=>{
+    const a=bucket(d,'day',false,statsAcc),n=bucket(d,'night',false,statsAcc);
+    const tr=el('tr',d===statsDate?'sel':'');
+    [d,a?a.total:0,n?n.total:0,(a?a.total:0)+(n?n.total:0)].forEach(v=>tr.appendChild(el('td',null,v)));
+    tr.onclick=()=>{statsDate=d;renderStats()};bd.appendChild(tr);
+  });
+  tb.appendChild(bd);s.appendChild(tb);
+}
+
+/* ---------- floating window (desktop Chrome/Edge) ---------- */
+async function floatOn(){
+  if(floating)return;
+  if(!('documentPictureInPicture' in window)){info('Trình duyệt này chưa hỗ trợ cửa sổ nổi. Hãy dùng Chrome hoặc Edge bản mới.');return}
+  let w;
+  try{w=await documentPictureInPicture.requestWindow({width:400,height:660})}catch(e){info('Không mở được cửa sổ nổi');return}
+  document.querySelectorAll('style').forEach(s=>w.document.head.appendChild(s.cloneNode(true)));
+  w.document.body.style.margin='0';w.document.body.style.padding='8px';
+  const app=document.getElementById('app');
+  w.document.body.appendChild(app);
+  app.classList.add('floating');
+  document.getElementById('ph').style.display='block';
+  pip=w;D=w.document;W=w;floating=true;edit=false;panel='';view='main';
+  w.addEventListener('pagehide',floatOff);
+  render();
+}
+function floatOff(ev){
+  if(!floating)return;
+  const app=(ev&&ev.target&&ev.target.querySelector)?ev.target.querySelector('#app'):D.getElementById('app');
+  floating=false;
+  if(app){document.body.insertBefore(app,document.body.firstChild);app.classList.remove('floating')}
+  const p=pip;D=document;W=window;pip=null;
+  document.getElementById('ph').style.display='none';
+  if(!ev){try{p.close()}catch(e){}}
+  render();
+}
+render();
+</script></body></html>
