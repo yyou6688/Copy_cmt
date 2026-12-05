@@ -119,19 +119,28 @@ body.focus #fbar{display:flex}
 body.focus #head,body.focus #sec_acc{display:none}
 #fbar .accl{display:none}
 @media(max-width:340px){.fh{width:auto;padding:0 0.5rem 0 2px;min-width:1.75rem}.lb{display:none}.accl{display:none}.stb{min-width:2.5rem;padding:0.375rem 0.625rem}.stp{margin-left:2px}.tg{flex:1 1 100%;max-width:100%;justify-content:flex-start;text-align:left}}
-#head,#top{zoom:.55}
+#head,#top{zoom:.5}
+#sec_tools .sm{padding:0.3rem 0.55rem;font-size:0.8125rem;border-radius:0.4rem}
+#sec_tools .row{gap:0.3rem}
+#sec_tools .sm.menu{font-size:1rem;padding:0.25rem 0.6rem}
+#sec_tools .lgb{max-width:8rem;font-size:0.75rem}
+#sec_tools .clk{font-size:0.95rem}
+#pill{display:none}
+#status:empty{display:none}
+#fbar .lg{margin-left:auto}
+body.focus #info{display:none}
 </style></head><body>
 <div id="ph" style="display:none;padding:1.25rem;font-size:1.125rem">Đang hiển thị ở cửa sổ nổi. <button class="sm" onclick="floatOff()">Đưa về trang này</button></div>
 <div id="app">
 <div id="head">
-  <div class="sec" id="sec_tools"><button class="fh" id="fh_tools"></button><div class="sb"><div id="tools" class="row"></div><div id="tabtools" class="row" style="margin-top:0.375rem"></div></div></div>
+  <div class="sec" id="sec_tools"><button class="fh" id="fh_tools"></button><div class="sb"><div id="tools" class="row"></div><div id="tabtools" class="row" style="margin-top:0.375rem"></div></div><div class="lg" id="lg"></div></div>
 </div>
 <div id="top">
   <div id="fbar" class="row"></div>
   <div class="sec" id="sec_acc"><button class="fh" id="fh_acc"></button><div class="sb"><div id="accrow" class="row"></div></div><div class="lg tg" id="tg"></div></div>
-  <div class="sec" id="sec_packs"><button class="fh" id="fh_packs"></button><div class="sb"><div id="packs" class="row"></div></div><div class="lg" id="lg"></div></div>
+  <div class="sec" id="sec_packs"><button class="fh" id="fh_packs"></button><div class="sb"><div id="packs" class="row"></div></div></div>
   <div class="sec" id="sec_tabs"><button class="fh" id="fh_tabs"></button><div class="sb"><div id="tabs" class="row"></div></div></div>
-  <div id="info" class="row"><span id="status">Bấm = Sao chép</span><span id="pill" class="pill"></span><span id="tot"></span><span id="sync" class="syn"></span></div>
+  <div id="info" class="row"><span id="status"></span><span id="pill" class="pill"></span><span id="tot"></span><span id="sync" class="syn"></span></div>
 </div>
 <div id="panel"></div>
 <div class="grid" id="grid"></div>
@@ -371,6 +380,7 @@ function renderFocus(){
   const o=btn('⇩',()=>setFocus(false),'menu');o.title='Mở lại các mục';f.appendChild(o);
   f.appendChild(btn('☰',openDrawer,'menu'));
   f.appendChild(mkStepper());
+  const g=el('div','lg');g.id='flg';f.appendChild(g);logInto(g);
   const i=tgInfo();if(i.t)f.appendChild(el('span','tgt','Hôm nay còn '+i.tl+' · Còn '+i.rem));
   if(SYNC.token){const s=el('span','syn',badgeText());s.onclick=openDrawer;f.appendChild(s)}
 }
@@ -441,7 +451,7 @@ function renderInfo(){
   });
   t.appendChild(el('span','sep'));
   if(floating){t.appendChild(btn('Đưa về trang chính',()=>floatOff()));return}
-  if('documentPictureInPicture' in window)t.appendChild(btn('Cửa sổ nổi ⧉',floatOn));
+  if('documentPictureInPicture' in window)t.appendChild(btn('⧉ Nổi',floatOn));
   t.appendChild(btn(edit?'Xong':'Sửa',()=>{edit=!edit;if(!edit)panel='';render()},edit?'on':''));
   t.appendChild(btn('+ Thêm',()=>{panel=panel==='add'?'':'add';render()}));
   t.appendChild(btn('Thống kê',()=>{view=view==='stats'?'main':'stats';statsDate=ctx().date;statsAcc=ACC;render()},view==='stats'?'on':''));
@@ -551,9 +561,9 @@ async function copyText(t){let ok=false;try{await W.navigator.clipboard.writeTex
 async function copy(i){
   const t=DATA[cur][i];
   const ok=await copyText(t);
-  if(!ok){$('status').textContent='Sao chép thất bại';return}
+  if(!ok){$('status').textContent='Sao chép thất bại';dlg('Sao chép thất bại. Hãy thử lại.',{alert:true});return}
   record(cur,t);addLog('#'+(i+1)+' '+cur);last=curPack+'|'+cur+'#'+i;render();
-  $('status').textContent='Bấm = Sao chép';
+  $('status').textContent='';
 }
 
 /* ---------- backup ---------- */
