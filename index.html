@@ -115,7 +115,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .tgb{font-size:13px;padding:7px 10px}
 #fbar{display:none;align-items:center;gap:6px;margin-bottom:8px}
 body.focus #fbar{display:flex}
-body.focus #head,body.focus #sec_acc,body.focus #sec_packs,body.focus #info{display:none}
+body.focus #head,body.focus #sec_acc{display:none}
 #fbar .accl{display:none}
 @media(max-width:560px){.fh{width:auto;padding:0 8px 0 2px;min-width:28px}.lb{display:none}.accl{display:none}.stb{min-width:40px;padding:6px 10px}.stp{margin-left:2px}.tg{flex:1 1 100%;max-width:100%;justify-content:flex-start;text-align:left}}
 </style></head><body>
@@ -369,7 +369,6 @@ function renderFocus(){
   const o=btn('⇩',()=>setFocus(false),'menu');o.title='Mở lại các mục';f.appendChild(o);
   f.appendChild(btn('☰',openDrawer,'menu'));
   f.appendChild(mkStepper());
-  const g=el('div','lg');g.id='flg';f.appendChild(g);logInto(g);
   const i=tgInfo();if(i.t)f.appendChild(el('span','tgt','Hôm nay còn '+i.tl+' · Còn '+i.rem));
   if(SYNC.token){const s=el('span','syn',badgeText());s.onclick=openDrawer;f.appendChild(s)}
 }
