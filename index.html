@@ -159,7 +159,7 @@ const info=m=>dlg(m,{alert:true});
 function load(k,d){try{const s=localStorage.getItem(k);if(s)return JSON.parse(s)}catch(e){}return d}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS[k])markDirty()}
 
-const SYNC_KEYS={pc3_packs:1,pc2_stats:1,pc2_accs:1,pc4_target:1};
+const SYNC_KEYS={pc4_lib:1,pc2_stats:1,pc2_accs:1,pc4_target:1};
 let FOLD=load('pc4_fold',{});if(!FOLD||typeof FOLD!=='object')FOLD={};
 let SYNC={token:load('pc4_token',''),gid:load('pc4_gid',''),rev:load('pc4_rev',''),dirty:false};
 try{SYNC.dirty=localStorage.getItem('pc4_dirty')==='1'}catch(e){}
@@ -170,7 +170,7 @@ let drw=null,dPack=null,dTab=null,dSel=new Set(),dUI={};
 /* ---------- data ---------- */
 let PACKS=load('pc3_packs',null);
 if(!PACKS||typeof PACKS!=='object'||Array.isArray(PACKS)||!Object.keys(PACKS).length)PACKS=clone(DEF);
-function savePacks(){save('pc3_packs',PACKS)}
+function savePacks(){LIB[ACC]=PACKS;save('pc4_lib',LIB)}
 let curPack=load('pc3_curpack',null);if(!PACKS[curPack])curPack=Object.keys(PACKS)[0];
 let DATA=PACKS[curPack];
 function normStats(s){
@@ -184,6 +184,11 @@ let ACCS=load('pc2_accs',null);
 if(!Array.isArray(ACCS)||!ACCS.length){ACCS=Object.keys(ALL);if(!ACCS.length)ACCS=['Tài khoản 1']}
 Object.keys(ALL).forEach(k=>{if(!ACCS.includes(k))ACCS.push(k)});
 let ACC=load('pc2_acc',ACCS[0]);if(!ACCS.includes(ACC))ACC=ACCS[0];
+let LIB=load('pc4_lib',null);
+if(!LIB||typeof LIB!=='object'||Array.isArray(LIB))LIB={};
+ACCS.forEach(a=>{if(!LIB[a]||typeof LIB[a]!=='object'||!Object.keys(LIB[a]).length)LIB[a]=clone(PACKS)});
+PACKS=LIB[ACC];
+curPack=load('pc3_curpack',null);if(!PACKS[curPack])curPack=Object.keys(PACKS)[0];DATA=PACKS[curPack];
 let MODE=load('pc2_mode','auto');
 let cur=Object.keys(DATA)[0]||null,edit=false,last=null,view='main',panel='',statsDate=null,statsAcc=null,dragI=null;
 const cats=()=>Object.keys(DATA);
@@ -229,25 +234,32 @@ function datesFor(acc){
 }
 
 /* ---------- accounts ---------- */
-function setAcc(a){ACC=a;save('pc2_acc',ACC);last=null;render()}
+function switchLib(a){
+  LIB[ACC]=PACKS;const nw=!LIB[a];if(nw)LIB[a]=clone(PACKS);
+  PACKS=LIB[a];if(!PACKS[curPack])curPack=Object.keys(PACKS)[0];
+  DATA=PACKS[curPack];if(!DATA[cur])cur=Object.keys(DATA)[0]||null;return nw;
+}
+function setAcc(a){const nw=switchLib(a);ACC=a;save('pc2_acc',ACC);save('pc3_curpack',curPack);if(nw)savePacks();last=null;render()}
 async function addAcc(){
   const n=((await askText('Tên tài khoản mới',''))||'').trim();
   if(!n||n==='*'||ACCS.includes(n))return;
-  ACCS.push(n);ACC=n;save('pc2_accs',ACCS);save('pc2_acc',ACC);render();
+  ACCS.push(n);switchLib(n);ACC=n;savePacks();save('pc3_curpack',curPack);save('pc2_accs',ACCS);save('pc2_acc',ACC);render();
 }
 async function renameAcc(){
   const n=((await askText('Đổi tên tài khoản',ACC))||'').trim();
   if(!n||n==='*'||n===ACC||ACCS.includes(n))return;
-  ACCS[ACCS.indexOf(ACC)]=n;
+  ACCS[ACCS.indexOf(ACC)]=n;LIB[n]=PACKS;delete LIB[ACC];
   if(ALL[ACC]){ALL[n]=ALL[ACC];delete ALL[ACC]}
   if(TG[ACC]){TG[n]=TG[ACC];delete TG[ACC];save('pc4_target',TG)}
-  ACC=n;save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc2_stats',ALL);render();
+  ACC=n;savePacks();save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc2_stats',ALL);render();
 }
 async function delAcc(){
   if(ACCS.length<=1){await info('Giữ lại ít nhất một tài khoản');return}
   if(!(await askYes('Xóa tài khoản "'+ACC+'" và toàn bộ thống kê của tài khoản này?')))return;
   ACCS.splice(ACCS.indexOf(ACC),1);delete ALL[ACC];delete TG[ACC];save('pc4_target',TG);
-  ACC=ACCS[0];save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc2_stats',ALL);render();
+  delete LIB[ACC];ACC=ACCS[0];PACKS=LIB[ACC]||clone(DEF);
+  if(!PACKS[curPack])curPack=Object.keys(PACKS)[0];DATA=PACKS[curPack];cur=Object.keys(DATA)[0]||null;
+  savePacks();save('pc3_curpack',curPack);save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc2_stats',ALL);render();
 }
 
 /* ---------- packs / tabs / phrases ---------- */
@@ -517,7 +529,7 @@ async function copy(i){
 
 /* ---------- backup ---------- */
 function doExport(){
-  const txt=JSON.stringify({packs:PACKS,stats:ALL,accs:ACCS,acc:ACC});$('ta').value=txt;
+  const txt=JSON.stringify({packs:PACKS,lib:(LIB[ACC]=PACKS,LIB),stats:ALL,accs:ACCS,acc:ACC});$('ta').value=txt;
   copyText(txt).then(ok=>{$('msg').textContent=ok?'Đã sao chép. Hãy lưu ở nơi an toàn.':'Hãy chọn toàn bộ văn bản trong ô và sao chép.'});
 }
 async function doImport(){
@@ -532,13 +544,16 @@ async function doImport(){
     ACCS=Array.isArray(o.accs)&&o.accs.length?o.accs:Object.keys(ALL);if(!ACCS.length)ACCS=['Tài khoản 1'];
     Object.keys(ALL).forEach(k=>{if(!ACCS.includes(k))ACCS.push(k)});
     ACC=ACCS.includes(o.acc)?o.acc:ACCS[0];
+    LIB=(o.lib&&typeof o.lib==='object'&&!Array.isArray(o.lib))?o.lib:{};
+    ACCS.forEach(a=>{if(!LIB[a]||!Object.keys(LIB[a]).length)LIB[a]=clone(P)});
+    PACKS=LIB[ACC];
     curPack=Object.keys(PACKS)[0];DATA=PACKS[curPack];cur=Object.keys(DATA)[0]||null;
     savePacks();save('pc2_stats',ALL);save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc3_curpack',curPack);
     panel='';render();
   }catch(e){const m=$('msg');if(m)m.textContent='Dữ liệu không hợp lệ'}
 }
 async function restoreDefault(){
-  if(!(await askYes('Khôi phục bộ câu mặc định? (thống kê được giữ nguyên)')))return;
+  if(!(await askYes('Khôi phục bộ câu mặc định cho tài khoản "'+ACC+'"? (thống kê được giữ nguyên)')))return;
   PACKS=clone(DEF);curPack=Object.keys(PACKS)[0];DATA=PACKS[curPack];cur=Object.keys(DATA)[0]||null;
   savePacks();save('pc3_curpack',curPack);panel='';render();
 }
@@ -652,7 +667,7 @@ function openDrawer(){
   h.appendChild(el('b',null,'☰ Quản lý'));h.appendChild(btn('✕ Đóng',closeDrawer));d.appendChild(h);
   const sec=(t)=>{const s=el('div','dsec');s.appendChild(el('div','dh',t));d.appendChild(s);return s};
   // 1. target
-  const s1=sec('Bộ và thẻ đang thao tác');
+  const s1=sec('Bộ và thẻ của "'+ACC+'"');
   const sp=el('select','di'),st=el('select','di'),nn=el('input','di');
   nn.placeholder='Tên thẻ mới';
   Object.keys(PACKS).forEach(k=>{const o=el('option',null,k);o.value=k;sp.appendChild(o)});sp.value=dPack;
@@ -772,7 +787,7 @@ async function readGist(){
 }
 async function pushDoc(){
   const s0=dirtySeq,rev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  const content=JSON.stringify({v:1,rev,t:Date.now(),packs:PACKS,stats:ALL,accs:ACCS,targets:TG});
+  const content=JSON.stringify({v:1,rev,t:Date.now(),packs:PACKS,lib:(LIB[ACC]=PACKS,LIB),stats:ALL,accs:ACCS,targets:TG});
   if(!SYNC.gid){const g=await gh('/gists','POST',{description:GDESC,public:false,files:{[GFILE]:{content}}});SYNC.gid=g.id;save('pc4_gid',SYNC.gid)}
   else await gh('/gists/'+SYNC.gid,'PATCH',{files:{[GFILE]:{content}}});
   SYNC.rev=rev;if(dirtySeq===s0)SYNC.dirty=false;persistSync();
@@ -787,6 +802,9 @@ function applyDoc(doc){
     if(!ACCS.length)ACCS=['Tài khoản 1'];
     Object.keys(ALL).forEach(k=>{if(!ACCS.includes(k))ACCS.push(k)});
     if(!ACCS.includes(ACC))ACC=ACCS[0];
+    LIB=(doc.lib&&typeof doc.lib==='object'&&!Array.isArray(doc.lib))?doc.lib:{};
+    ACCS.forEach(a=>{if(!LIB[a]||!Object.keys(LIB[a]).length)LIB[a]=clone(doc.packs)});
+    PACKS=LIB[ACC];
     if(!PACKS[curPack])curPack=Object.keys(PACKS)[0];
     DATA=PACKS[curPack];if(!cur||!DATA[cur])cur=Object.keys(DATA)[0]||null;last=null;
     savePacks();save('pc2_stats',ALL);save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc3_curpack',curPack);
