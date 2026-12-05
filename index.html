@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Sao chép câu</title>
 <style>
-html{font-size:clamp(11px,4vw,18px)}
+html{font-size:clamp(6px,4vw,24px)}
 :root{--bg:#f6f6f4;--fg:#222;--card:#fff;--bd:#d8d8d2;--mut:#777}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1c1c;--fg:#eee;--card:#2a2a2a;--bd:#444;--mut:#aaa}}
 *{box-sizing:border-box}
@@ -126,6 +126,8 @@ body.focus #head,body.focus #sec_acc{display:none}
 #sec_tools .lgb{max-width:8rem;font-size:0.75rem}
 #sec_tools .clk{font-size:0.95rem}
 #pill{display:none}
+.clkw{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.05}
+.rate{font-size:0.65rem;font-weight:700;color:var(--mut);white-space:nowrap}
 #status:empty{display:none}
 #fbar .lg{margin-left:auto}
 body.focus #info{display:none}
@@ -380,10 +382,22 @@ function renderTarget(){
 }
 function sessCount(a){const c=ctx(),b=bucket(c.date,c.sess,false,a);return b?b.total:0}
 const hms=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return (ymd(d)===ymd(new Date())?'':p(d.getMonth()+1)+'-'+p(d.getDate())+' ')+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())};
-function addLog(x){LOG.push({t:Date.now(),a:ACC,x});if(LOG.length>500)LOG.splice(0,LOG.length-500);save('pc4_log',LOG)}
+function addLog(x,n){LOG.push({t:Date.now(),a:ACC,x,n});if(LOG.length>500)LOG.splice(0,LOG.length-500);save('pc4_log',LOG)}
+function rateText(){
+  const now=Date.now(),W=180000,nn=e=>e.n!=null?e.n:(String(e.x)[0]==='#'?1:0);
+  const m=LOG.filter(e=>e.a===ACC&&now-e.t<=W&&nn(e)>0);
+  let t='⚡ —/phút';
+  if(m.length>=2){
+    const span=Math.max(30000,Math.min(W,now-m[0].t)),n=m.reduce((s,e)=>s+nn(e),0);
+    t='⚡ '+Math.round(n/(span/60000))+'/phút';
+  }
+  const i=tgInfo();
+  if(i.t&&i.tl>0){const mins=(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()+1)-now)/60000;t+=' · cần '+Math.ceil(i.tl/Math.max(mins,1))}
+  return t;
+}
 function logInto(g){
   g.innerHTML='';
-  g.appendChild(el('span','clk',new Date().toLocaleTimeString('en-GB')));
+  const w=el('span','clkw');w.appendChild(el('span','clk',new Date().toLocaleTimeString('en-GB')));w.appendChild(el('span','rate',rateText()));w.title='Tốc độ trung bình 3 phút gần nhất · số cần để đạt chỉ tiêu hôm nay';g.appendChild(w);
   const mine=LOG.filter(e=>e.a===ACC),last=mine[mine.length-1];
   const b=el('button','sm lgb',(last?hms(last.t)+' · '+last.x:'Chưa có')+' '+(logOpen?'▴':'▾'));
   b.onclick=()=>{logOpen=!logOpen;renderLog()};g.appendChild(b);
@@ -406,14 +420,14 @@ function renderFocus(){
 }
 function renderLog(){const g=$('lg');if(g)logInto(g);renderFocus()}
 setInterval(()=>{if(!window.__tg||Date.now()-window.__tg>30000){window.__tg=Date.now();renderTarget();renderFocus()}},5000);
-setInterval(()=>{const t=new Date().toLocaleTimeString('en-GB');D.querySelectorAll('.clk').forEach(k=>k.textContent=t)},1000);
+setInterval(()=>{const t=new Date().toLocaleTimeString('en-GB');D.querySelectorAll('.clk').forEach(k=>k.textContent=t);const rt=rateText();D.querySelectorAll('.rate').forEach(k=>k.textContent=rt)},1000);
 function curCount(){const c=ctx(),b=bucket(c.date,c.sess,false);return b?b.total:0}
 function adjust(d){
   const c=ctx(),ex=bucket(c.date,c.sess,false);
   if(d<0)d=-Math.min(-d,ex?ex.total:0);
   if(!d)return;
   const b=bucket(c.date,c.sess,true);
-  b.total+=d;b.man=(b.man||0)+d;save('pc2_stats',ALL);addLog('Nhập tay '+(d>0?'+':'')+d);render();
+  b.total+=d;b.man=(b.man||0)+d;save('pc2_stats',ALL);addLog('Nhập tay '+(d>0?'+':'')+d,d);render();
 }
 async function adjustCustom(){
   const v=await askText('Cộng/trừ số bình luận của buổi này.\nNhập số dương để cộng, số âm để trừ (VD: 10 hoặc -3)','');
@@ -583,7 +597,7 @@ async function copy(i){
   const t=DATA[cur][i];
   const ok=await copyText(t);
   if(!ok){$('status').textContent='Sao chép thất bại';dlg('Sao chép thất bại. Hãy thử lại.',{alert:true});return}
-  record(cur,t);addLog('#'+(i+1)+' '+cur);last=curPack+'|'+cur+'#'+i;render();
+  record(cur,t);addLog('#'+(i+1)+' '+cur,1);last=curPack+'|'+cur+'#'+i;render();
   $('status').textContent='';
 }
 
