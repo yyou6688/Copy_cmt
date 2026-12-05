@@ -174,12 +174,15 @@ const askText=(m,v,multi)=>dlg(m,{input:v,multi:!!multi});
 const askYes=async m=>(await dlg(m))===true;
 const info=m=>dlg(m,{alert:true});
 function load(k,d){try{const s=localStorage.getItem(k);if(s)return JSON.parse(s)}catch(e){}return d}
-function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(SYNC_KEYS[k])markDirty()}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k==='pc2_stats'){VIEWC=null;markDirty(true)}else if(SYNC_KEYS[k])markDirty()}
 
-const SYNC_KEYS={pc4_lib:1,pc2_stats:1,pc2_accs:1,pc4_target:1};
+const SYNC_KEYS={pc4_lib:1,pc2_accs:1,pc4_target:1};
 let FOLD=load('pc4_fold',{});if(!FOLD||typeof FOLD!=='object')FOLD={};
-let SYNC={token:load('pc4_token',''),gid:load('pc4_gid',''),rev:load('pc4_rev',''),dirty:false};
-try{SYNC.dirty=localStorage.getItem('pc4_dirty')==='1'}catch(e){}
+let SYNC={token:load('pc4_token',''),gid:load('pc4_gid',''),rev:load('pc4_rev',''),dirty:false,sdirty:false,mig:load('pc4_mig',false)};
+try{SYNC.dirty=localStorage.getItem('pc4_dirty')==='1';SYNC.sdirty=localStorage.getItem('pc4_sdirty')==='1'}catch(e){}
+let DEV=load('pc4_dev',null);if(!DEV){DEV=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-3);save('pc4_dev',DEV)}
+let REM=load('pc4_rem',{});if(!REM||typeof REM!=='object'||Array.isArray(REM))REM={};
+let VIEWC=null;
 let syncState='idle',syncMsg='',syncAt=null,syncTimer=0,syncBusy=false,applying=false,snooze=false,dirtySeq=0;
 let TG=load('pc4_target',{});if(!TG||typeof TG!=='object'||Array.isArray(TG))TG={};
 let FOCUS=load('pc4_focus',false);
@@ -222,6 +225,20 @@ function ctx(){
 const SESS_LABEL={day:'Ban ngày',night:'Ban đêm'};
 
 /* ---------- stats data ---------- */
+function VIEW(){
+  if(VIEWC)return VIEWC;
+  if(!Object.keys(REM).length)return VIEWC=ALL;
+  const out={};
+  [ALL].concat(Object.values(REM)).forEach(s=>{s=normStats(s);Object.keys(s).forEach(a=>{
+    const A=out[a]||(out[a]={});Object.keys(s[a]||{}).forEach(d=>{
+      const D=A[d]||(A[d]={});Object.keys(s[a][d]||{}).forEach(ss=>{
+        const b=s[a][d][ss],o=D[ss]||(D[ss]={total:0,man:0,cat:{},p:{}});
+        o.total+=b.total||0;o.man+=b.man||0;
+        for(const k in (b.cat||{}))o.cat[k]=(o.cat[k]||0)+b.cat[k];
+        for(const k in (b.p||{}))o.p[k]=(o.p[k]||0)+b.p[k];
+      })})})});
+  return VIEWC=out;
+}
 function bucket(date,sess,create,acc){
   acc=acc||ACC;
   if(acc==='*'){
@@ -233,7 +250,7 @@ function bucket(date,sess,create,acc){
     });
     return any?out:null;
   }
-  let A=ALL[acc];
+  let A=(create?ALL:VIEW())[acc];
   if(!A){if(!create)return null;A=ALL[acc]={}}
   let x=A[date];
   if(!x){if(!create)return null;x=A[date]={}}
@@ -247,8 +264,8 @@ function record(cat,text){
   save('pc2_stats',ALL);
 }
 function datesFor(acc){
-  if(acc==='*'){const s=new Set();ACCS.forEach(a=>Object.keys(ALL[a]||{}).forEach(d=>s.add(d)));return [...s]}
-  return Object.keys(ALL[acc]||{});
+  if(acc==='*'){const s=new Set();ACCS.forEach(a=>Object.keys(VIEW()[a]||{}).forEach(d=>s.add(d)));return [...s]}
+  return Object.keys(VIEW()[acc]||{});
 }
 
 /* ---------- accounts ---------- */
@@ -268,13 +285,14 @@ async function renameAcc(){
   if(!n||n==='*'||n===ACC||ACCS.includes(n))return;
   ACCS[ACCS.indexOf(ACC)]=n;LIB[n]=PACKS;delete LIB[ACC];
   if(ALL[ACC]){ALL[n]=ALL[ACC];delete ALL[ACC]}
+  Object.values(REM).forEach(s=>{if(s[ACC]){s[n]=s[ACC];delete s[ACC]}});save('pc4_rem',REM);VIEWC=null;
   if(TG[ACC]){TG[n]=TG[ACC];delete TG[ACC];save('pc4_target',TG)}
   ACC=n;savePacks();save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc2_stats',ALL);render();
 }
 async function delAcc(){
   if(ACCS.length<=1){await info('Giữ lại ít nhất một tài khoản');return}
   if(!(await askYes('Xóa tài khoản "'+ACC+'" và toàn bộ thống kê của tài khoản này?')))return;
-  ACCS.splice(ACCS.indexOf(ACC),1);delete ALL[ACC];delete TG[ACC];save('pc4_target',TG);
+  ACCS.splice(ACCS.indexOf(ACC),1);delete ALL[ACC];Object.values(REM).forEach(s=>delete s[ACC]);save('pc4_rem',REM);delete TG[ACC];save('pc4_target',TG);
   delete LIB[ACC];ACC=ACCS[0];PACKS=LIB[ACC]||clone(DEF);
   if(!PACKS[curPack])curPack=Object.keys(PACKS)[0];DATA=PACKS[curPack];cur=Object.keys(DATA)[0]||null;
   savePacks();save('pc3_curpack',curPack);save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc2_stats',ALL);render();
@@ -332,12 +350,12 @@ function addLines(){
 
 /* ---------- rendering ---------- */
 function accTotal(a){
-  let n=0;const A=ALL[a]||{};
+  let n=0;const A=VIEW()[a]||{};
   Object.keys(A).forEach(d=>{['day','night'].forEach(s=>{if(A[d][s])n+=A[d][s].total||0})});
   return n;
 }
 function tgGet(a,ym){const m=TG[a]||{};if(m[ym]!=null)return m[ym];const ks=Object.keys(m).filter(k=>k<ym).sort();return ks.length?m[ks[ks.length-1]]:0}
-function monthDone(a,ym){let n=0;const A=ALL[a]||{};Object.keys(A).forEach(d=>{if(d.slice(0,7)===ym)['day','night'].forEach(s=>{if(A[d][s])n+=A[d][s].total||0})});return n}
+function monthDone(a,ym){let n=0;const A=VIEW()[a]||{};Object.keys(A).forEach(d=>{if(d.slice(0,7)===ym)['day','night'].forEach(s=>{if(A[d][s])n+=A[d][s].total||0})});return n}
 async function setTarget(){
   const c=ctx(),ym=c.date.slice(0,7),m=+c.date.slice(5,7),t=tgGet(ACC,ym);
   const v=await askText('Mục tiêu tháng '+m+' của "'+ACC+'" (số bình luận)',t||'');
@@ -350,13 +368,13 @@ function tgInfo(){
   const t=tgGet(ACC,ym),done=monthDone(ACC,ym),now=new Date();
   const remDays=Math.max((new Date(y,m,1)-now)/864e5,1/24);
   const rem=Math.max(0,t-done),quota=Math.ceil(rem/remDays);
-  const todayFrac=Math.min(remDays,(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)-now)/864e5);
-  const tl=Math.ceil(rem*todayFrac/remDays);
-  return {m,t,done,rem,quota,tl,remDays};
+  const A=(VIEW()[ACC]||{})[c.date]||{},td=((A.day||{}).total||0)+((A.night||{}).total||0);
+  const tl=Math.max(0,quota-td);
+  return {m,t,done,rem,quota,tl,remDays,td};
 }
 function renderTarget(){
   const g=$('tg');if(!g)return;g.innerHTML='';
-  const i=tgInfo();g.title='Còn '+i.remDays.toFixed(1)+' ngày';
+  const i=tgInfo();g.title='Còn '+i.remDays.toFixed(1)+' ngày · hôm nay đã '+i.td;
   const b=btn('🎯 Tháng '+i.m+': '+i.t,setTarget,'tgb');b.title='Bấm để đổi mục tiêu';g.appendChild(b);
   g.appendChild(el('span','tgt',i.t?'Đã '+i.done+' · Còn '+i.rem+' · Mỗi ngày '+i.quota+' · Hôm nay còn '+i.tl:'Chưa đặt mục tiêu'));
 }
@@ -630,8 +648,8 @@ function renderStats(){
   head.appendChild(btn('Sao chép báo cáo',async()=>{const ok=await copyText(reportText(statsDate,statsAcc));msg.textContent=ok?'Đã sao chép':'Sao chép thất bại'}));
   head.appendChild(btn('Xóa thống kê',async()=>{
     const scope=statsAcc==='*'?'TẤT CẢ tài khoản':'tài khoản "'+statsAcc+'"';
-    if(!(await askYes('Xóa lịch sử thống kê của '+scope+'?')))return;
-    if(statsAcc==='*'){ALL={}}else{delete ALL[statsAcc]}
+    if(!(await askYes('Xóa lịch sử thống kê của '+scope+'?'+(SYNC.token?' (Chỉ xóa thống kê của máy này; số liệu của máy khác sẽ được tải lại khi đồng bộ.)':''))))return;
+    if(statsAcc==='*'){ALL={};REM={}}else{delete ALL[statsAcc];Object.values(REM).forEach(s=>delete s[statsAcc])}save('pc4_rem',REM);
     save('pc2_stats',ALL);renderStats();renderInfo();
   },'danger'));
   head.appendChild(msg);
@@ -780,9 +798,9 @@ function syncText(){
   if(!SYNC.token)return 'Chưa kết nối';
   if(syncState==='busy')return 'Đang đồng bộ…';
   if(syncState==='err')return '⚠ '+syncMsg;
-  return (SYNC.dirty?'Có thay đổi chưa tải lên':'Đã đồng bộ')+(syncAt?' · lần cuối '+syncAt.toLocaleTimeString():'');
+  return ((SYNC.dirty||SYNC.sdirty)?'Có thay đổi chưa tải lên':'Đã đồng bộ')+(syncAt?' · lần cuối '+syncAt.toLocaleTimeString():'');
 }
-function badgeText(){return !SYNC.token?'☁ tắt':syncState==='busy'?'☁ …':syncState==='err'?'☁ ⚠':SYNC.dirty?'☁ ↑':'☁ ✓'}
+function badgeText(){return !SYNC.token?'☁ tắt':syncState==='busy'?'☁ …':syncState==='err'?'☁ ⚠':(SYNC.dirty||SYNC.sdirty)?'☁ ↑':'☁ ✓'}
 function updateBadge(){
   const s=$('sync');if(!s)return;
   s.textContent=badgeText();
@@ -797,10 +815,11 @@ function errText(e){
   if(e instanceof TypeError)return 'Không kết nối được mạng';
   return (e&&e.message)||'Lỗi không rõ';
 }
-function markDirty(){
+function markDirty(st){
   if(applying)return;
-  dirtySeq++;SYNC.dirty=true;
-  try{localStorage.setItem('pc4_dirty','1')}catch(e){}
+  dirtySeq++;
+  if(st){SYNC.sdirty=true;try{localStorage.setItem('pc4_sdirty','1')}catch(e){}}
+  else{SYNC.dirty=true;try{localStorage.setItem('pc4_dirty','1')}catch(e){}}
   updateBadge();
   if(SYNC.token){clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(),3000)}
 }
@@ -822,15 +841,40 @@ async function findGist(){
   return '';
 }
 async function readGist(){
-  const g=await gh('/gists/'+SYNC.gid),f=g.files&&g.files[GFILE];
-  if(!f)return null;
-  let t=f.content;
-  if(f.truncated||t==null)t=await (await fetch(f.raw_url,{cache:'no-store'})).text();
-  return JSON.parse(t);
+  const g=await gh('/gists/'+SYNC.gid),fl=g.files||{};
+  const txt=async f=>{let t=f.content;if(f.truncated||t==null)t=await (await fetch(f.raw_url,{cache:'no-store'})).text();return t};
+  const out={doc:null,shards:{},own:false};
+  if(fl[GFILE])out.doc=JSON.parse(await txt(fl[GFILE]));
+  for(const n of Object.keys(fl)){
+    const m=/^stats-(.+)\.json$/.exec(n);if(!m)continue;
+    if(m[1]===DEV){out.own=true;continue}
+    try{out.shards[m[1]]=normStats(JSON.parse(await txt(fl[n])).stats)}catch(e){}
+  }
+  return out;
+}
+async function syncStats(G){
+  const others=G?G.shards:{},hadOwn=!!(G&&G.own);
+  const hasData=Object.keys(ALL).some(a=>Object.keys(ALL[a]||{}).length);
+  if(!SYNC.mig){
+    if(hasData&&!hadOwn&&Object.keys(others).length){
+      const c=await dlg('Cloud đã có thống kê từ máy khác. Thống kê hiện có trên máy này có phải là bản đã đồng bộ từ máy đó (bản sao cũ) không?',{buttons:[['Đúng, bỏ bản trên máy này','drop'],['Không, cộng thêm vào','keep']]});
+      if(c==='drop'){ALL={};save('pc2_stats',ALL)}
+      else if(c!=='keep')throw new Error('Chưa chọn xong. Bấm "Đồng bộ ngay" khi sẵn sàng');
+    }
+    SYNC.mig=true;save('pc4_mig',true);
+  }
+  const before=JSON.stringify(REM);
+  if(G){REM=others;save('pc4_rem',REM);VIEWC=null}
+  if(SYNC.gid&&(SYNC.sdirty||(!hadOwn&&Object.keys(ALL).some(a=>Object.keys(ALL[a]||{}).length)))){
+    const s0=dirtySeq;
+    await gh('/gists/'+SYNC.gid,'PATCH',{files:{['stats-'+DEV+'.json']:{content:JSON.stringify({t:Date.now(),stats:ALL})}}});
+    if(dirtySeq===s0){SYNC.sdirty=false;try{localStorage.setItem('pc4_sdirty','0')}catch(e){}}
+  }
+  if(before!==JSON.stringify(REM))render();
 }
 async function pushDoc(){
   const s0=dirtySeq,rev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  const content=JSON.stringify({v:1,rev,t:Date.now(),packs:PACKS,lib:(LIB[ACC]=PACKS,LIB),stats:ALL,accs:ACCS,targets:TG});
+  const content=JSON.stringify({v:2,rev,t:Date.now(),packs:PACKS,lib:(LIB[ACC]=PACKS,LIB),accs:ACCS,targets:TG});
   if(!SYNC.gid){const g=await gh('/gists','POST',{description:GDESC,public:false,files:{[GFILE]:{content}}});SYNC.gid=g.id;save('pc4_gid',SYNC.gid)}
   else await gh('/gists/'+SYNC.gid,'PATCH',{files:{[GFILE]:{content}}});
   SYNC.rev=rev;if(dirtySeq===s0)SYNC.dirty=false;persistSync();
@@ -839,7 +883,7 @@ function applyDoc(doc){
   if(!doc||!doc.packs||typeof doc.packs!=='object'||Array.isArray(doc.packs)||!Object.keys(doc.packs).length)throw new Error('Dữ liệu trên cloud không hợp lệ');
   closeDrawer();applying=true;
   try{
-    PACKS=doc.packs;ALL=normStats(doc.stats);
+    PACKS=doc.packs;
     if(doc.targets&&typeof doc.targets==='object'&&!Array.isArray(doc.targets)){TG=doc.targets;save('pc4_target',TG)}
     ACCS=Array.isArray(doc.accs)&&doc.accs.length?doc.accs.slice():Object.keys(ALL);
     if(!ACCS.length)ACCS=['Tài khoản 1'];
@@ -850,7 +894,7 @@ function applyDoc(doc){
     PACKS=LIB[ACC];
     if(!PACKS[curPack])curPack=Object.keys(PACKS)[0];
     DATA=PACKS[curPack];if(!cur||!DATA[cur])cur=Object.keys(DATA)[0]||null;last=null;
-    savePacks();save('pc2_stats',ALL);save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc3_curpack',curPack);
+    savePacks();save('pc2_accs',ACCS);save('pc2_acc',ACC);save('pc3_curpack',curPack);
   }finally{applying=false}
   SYNC.rev=doc.rev;SYNC.dirty=false;persistSync();render();
 }
@@ -858,12 +902,12 @@ async function syncNow(o){
   o=o||{};
   if(!SYNC.token||syncBusy)return;
   if(o.manual)snooze=false;
-  else if(snooze||(document.hidden&&!SYNC.dirty)||D.querySelector('.ov'))return;
+  else if(snooze||(document.hidden&&!SYNC.dirty&&!SYNC.sdirty)||D.querySelector('.ov'))return;
   syncBusy=true;setSyncState('busy');
   try{
     if(!SYNC.gid){SYNC.gid=await findGist();save('pc4_gid',SYNC.gid)}
-    let remote=null;
-    if(SYNC.gid){try{remote=await readGist()}catch(e){if(e&&e.status===404){SYNC.gid='';save('pc4_gid','')}else throw e}}
+    let remote=null,G=null;
+    if(SYNC.gid){try{G=await readGist();remote=G.doc}catch(e){if(e&&e.status===404){SYNC.gid='';save('pc4_gid','')}else throw e}}
     if(o.mode==='push')await pushDoc();
     else if(o.mode==='pull'){if(!remote)throw new Error('Cloud chưa có dữ liệu');applyDoc(remote)}
     else if(!remote)await pushDoc();
@@ -876,6 +920,7 @@ async function syncNow(o){
       else if(c==='local')await pushDoc();
       else{snooze=true;throw new Error('Chưa chọn bản nào. Bấm "Đồng bộ ngay" khi sẵn sàng')}
     }
+    await syncStats(G);
     setSyncState('ok');
   }catch(e){setSyncState('err',errText(e))}
   finally{syncBusy=false;updateBadge()}
