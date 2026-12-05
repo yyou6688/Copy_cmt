@@ -346,15 +346,17 @@ async function setTarget(){
   (TG[ACC]=TG[ACC]||{})[ym]=n;save('pc4_target',TG);render();
 }
 function tgInfo(){
-  const c=ctx(),ym=c.date.slice(0,7),[y,m,dd]=c.date.split('-').map(Number);
-  const left=new Date(y,m,0).getDate()-dd+1,t=tgGet(ACC,ym),done=monthDone(ACC,ym);
-  const A=(ALL[ACC]||{})[c.date]||{},td=((A.day||{}).total||0)+((A.night||{}).total||0);
-  const rem=Math.max(0,t-done),quota=Math.ceil(Math.max(0,t-(done-td))/left),tl=Math.max(0,quota-td);
-  return {m,t,done,rem,quota,tl};
+  const c=ctx(),ym=c.date.slice(0,7),[y,m]=c.date.split('-').map(Number);
+  const t=tgGet(ACC,ym),done=monthDone(ACC,ym),now=new Date();
+  const remDays=Math.max((new Date(y,m,1)-now)/864e5,1/24);
+  const rem=Math.max(0,t-done),quota=Math.ceil(rem/remDays);
+  const todayFrac=Math.min(remDays,(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)-now)/864e5);
+  const tl=Math.ceil(rem*todayFrac/remDays);
+  return {m,t,done,rem,quota,tl,remDays};
 }
 function renderTarget(){
   const g=$('tg');if(!g)return;g.innerHTML='';
-  const i=tgInfo();
+  const i=tgInfo();g.title='Còn '+i.remDays.toFixed(1)+' ngày';
   const b=btn('🎯 Tháng '+i.m+': '+i.t,setTarget,'tgb');b.title='Bấm để đổi mục tiêu';g.appendChild(b);
   g.appendChild(el('span','tgt',i.t?'Đã '+i.done+' · Còn '+i.rem+' · Mỗi ngày '+i.quota+' · Hôm nay còn '+i.tl:'Chưa đặt mục tiêu'));
 }
@@ -385,6 +387,7 @@ function renderFocus(){
   if(SYNC.token){const s=el('span','syn',badgeText());s.onclick=openDrawer;f.appendChild(s)}
 }
 function renderLog(){const g=$('lg');if(g)logInto(g);renderFocus()}
+setInterval(()=>{if(!window.__tg||Date.now()-window.__tg>30000){window.__tg=Date.now();renderTarget();renderFocus()}},5000);
 setInterval(()=>{const t=new Date().toLocaleTimeString('en-GB');D.querySelectorAll('.clk').forEach(k=>k.textContent=t)},1000);
 function curCount(){const c=ctx(),b=bucket(c.date,c.sess,false);return b?b.total:0}
 function adjust(d){
