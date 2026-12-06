@@ -729,6 +729,40 @@ function renderStats(){
   tb.appendChild(bd);s.appendChild(tb);
 }
 
+/* ---------- txt 导出/导入 ---------- */
+function buildTxt(scope,pk,tb){
+  const out=[],packs=scope==='all'?Object.keys(PACKS):[pk];
+  packs.forEach(p=>{
+    out.push('##BỘ## '+p);
+    const tabs=scope==='tab'?[tb]:Object.keys(PACKS[p]);
+    tabs.forEach(t=>{
+      out.push('#THẺ# '+t);
+      (PACKS[p][t]||[]).forEach(s=>out.push(String(s).replace(/\r?\n/g,' ')));
+      out.push('');
+    });
+  });
+  return out.join('\n');
+}
+function downloadTxt(name,text){
+  const blob=new Blob(['\ufeff'+text],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=D.createElement('a');a.href=url;a.download=name;
+  D.body.appendChild(a);a.click();
+  setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},1500);
+}
+// 解析：##BỘ## 包名 / #THẺ# 标签名 / 其余每行一句；没有标题的句子归入 loose
+function parseTxt(text,defPack){
+  text=text.replace(/^\ufeff/,'');
+  const res={},loose=[];let pk=defPack,tb=null,m;
+  text.split(/\r?\n/).forEach(raw=>{
+    const l=raw.trim();if(!l)return;
+    if((m=/^##BỘ##\s*(.*)$/.exec(l))){pk=m[1].trim()||defPack;tb=null;return}
+    if((m=/^#THẺ#\s*(.*)$/.exec(l))){tb=m[1].trim()||null;return}
+    if(tb){((res[pk]=res[pk]||{})[tb]=(res[pk][tb]||[])).push(l)}
+    else loose.push(l);
+  });
+  return {res,loose};
+}
 
 /* ---------- left drawer: batch import / delete + sync ---------- */
 const curArr=()=>dTab==='__new'?[]:((PACKS[dPack]||{})[dTab]||[]);
@@ -782,6 +816,55 @@ function openDrawer(){
     im.textContent='Đã nhập '+add.length+' câu'+(lines.length>add.length?' (bỏ qua '+(lines.length-add.length)+' câu trùng)':'');
   }));r2.appendChild(im);
   s2.append(ta,dl,r2);
+  // 2b. txt export / import
+  const s2b=sec('Xuất / nhập file .txt');
+  s2b.appendChild(el('div','msg','Xuất câu ra file .txt (có thể sửa bằng Notepad rồi nhập lại). Định dạng: dòng "##BỘ## tên bộ", dòng "#THẺ# tên thẻ", mỗi câu 1 dòng. File không có tiêu đề thì mỗi dòng là 1 câu, nhập vào thẻ đã chọn ở trên. Nhập file sẽ theo tùy chọn "Bỏ qua câu đã có trong thẻ" ở trên.'));
+  const xr=el('div','row');xr.style.marginTop='0.5rem';
+  const xm=el('div','msg','');xm.style.marginTop='0.375rem';
+  const stamp=()=>ymd(new Date());
+  xr.appendChild(btn('Xuất thẻ này',()=>{
+    if(dTab==='__new'||!PACKS[dPack][dTab]){xm.textContent='Chưa chọn thẻ';return}
+    downloadTxt('cau_'+dTab+'_'+stamp()+'.txt',buildTxt('tab',dPack,dTab));
+    xm.textContent='Đã xuất thẻ "'+dTab+'"';
+  }));
+  xr.appendChild(btn('Xuất bộ này',()=>{
+    downloadTxt('cau_bo_'+dPack+'_'+stamp()+'.txt',buildTxt('pack',dPack));
+    xm.textContent='Đã xuất bộ "'+dPack+'"';
+  }));
+  xr.appendChild(btn('Xuất tất cả',()=>{
+    downloadTxt('cau_tatca_'+ACC+'_'+stamp()+'.txt',buildTxt('all'));
+    xm.textContent='Đã xuất tất cả bộ của "'+ACC+'"';
+  }));
+  const fi=el('input');fi.type='file';fi.accept='.txt,text/plain';fi.style.display='none';
+  fi.onchange=async()=>{
+    const f=fi.files&&fi.files[0];fi.value='';if(!f)return;
+    let text;try{text=await f.text()}catch(e){xm.textContent='Không đọc được file';return}
+    const {res,loose}=parseTxt(text,dPack);
+    let added=0,skipped=0;
+    const put=(pk,tab,lines)=>{
+      if(pk==='__proto__'||tab==='__proto__')return;
+      const P=PACKS[pk]||(PACKS[pk]={});const arr=P[tab]||(P[tab]=[]);
+      const have=new Set(arr);
+      lines.forEach(s=>{if(cb.checked&&have.has(s)){skipped++;return}have.add(s);arr.push(s);added++});
+    };
+    if(loose.length){
+      let tab=dTab;
+      if(tab==='__new'){tab=nn.value.trim();if(!tab){xm.textContent='File không có tiêu đề thẻ: hãy chọn thẻ hoặc nhập tên thẻ mới ở trên';return}}
+      put(dPack,tab,loose);dTab=tab;
+    }
+    Object.keys(res).forEach(pk=>Object.keys(res[pk]).forEach(tab=>put(pk,tab,res[pk][tab])));
+    if(!added&&!skipped){xm.textContent='File trống hoặc sai định dạng';return}
+    savePacks();
+    if(!PACKS[curPack])curPack=Object.keys(PACKS)[0];
+    DATA=PACKS[curPack];if(!cur||!DATA[cur])cur=Object.keys(DATA)[0]||null;
+    last=null;dSel=new Set();nn.value='';
+    sp.innerHTML='';Object.keys(PACKS).forEach(k=>{const o=el('option',null,k);o.value=k;sp.appendChild(o)});sp.value=dPack;
+    fillTabs();renderDel();render();
+    xm.textContent='Đã nhập '+added+' câu'+(skipped?' (bỏ qua '+skipped+' câu trùng)':'');
+  };
+  xr.appendChild(btn('Nhập từ file .txt',()=>fi.click()));
+  xr.appendChild(fi);
+  s2b.append(xr,xm);
   // 3. batch delete
   const s3=sec('Xóa câu hàng loạt');
   const tb=el('div','row'),list=el('div','dlist');
